@@ -593,8 +593,12 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
     if(b.id==='again')cause=lastOk?'重玩（答對後）':'重玩（答錯後）';else if(b.id==='nextQ')cause='按下一題';else if(b.id==='restart')cause='從第1題重來';},true);
   document.addEventListener('change',e=>{if(e.target&&e.target.id==='lvl')cause='選關';},true);
 
+  /* 每題停留時間：離開這一題（換題、重玩、關閉）時送出 */
+  let cur={qi,t:Date.now()};
+  function dwell(beacon){if(!cur)return;const Q=QS[cur.qi],d=base('停留');
+    Object.assign(d,{idx:cur.qi+1,no:Q.no,title:Q.title,phase:Q.phase,secs:Math.round((Date.now()-cur.t)/100)/10});send(d,beacon);cur=null;}
   const _reset=reset;
-  reset=function(){_reset.apply(this,arguments);inSession++;
+  reset=function(){dwell();_reset.apply(this,arguments);cur={qi,t:Date.now()};inSession++;
     wolfTrack('進題',{how:cause||'自動下一題',nth:inSession});cause='';lastOk=null;shownAt=Date.now();fbBox.hidden=true;};
   const _show=showOptions;
   showOptions=function(){_show.apply(this,arguments);shownAt=Date.now();};
@@ -606,8 +610,8 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
 
   /* 離開：切走分頁或關閉 */
   let leftSent=false;
-  function leave(){if(leftSent)return;leftSent=true;send(Object.assign(base('離開'),{answered:picked!==null?'已作答':'未作答'}),true);}
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leave();else if(leftSent){leftSent=false;wolfTrack('回來繼續');}});
+  function leave(){if(leftSent)return;leftSent=true;dwell(true);send(Object.assign(base('離開'),{answered:picked!==null?'已作答':'未作答'}),true);}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leave();else if(leftSent){leftSent=false;cur={qi,t:Date.now()};wolfTrack('回來繼續');}});
   window.addEventListener('pagehide',leave);
 
   /* ---------- 意見回饋按鈕 ---------- */
