@@ -1,3 +1,7 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CLS End-to-end task TEST</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=DotGothic16&display=swap">
@@ -512,7 +516,7 @@ function loop(ts){const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;update(dt)
 
 /* ===== 作答介面 ===== */
 const optsEl=document.getElementById('opts'),fbEl=document.getElementById('fb');
-let picked=null;
+let picked=null;const firstTry={};
 function OPTS(){return QS[qi].opts;}
 let order=[];
 function showOptions(){
@@ -525,19 +529,38 @@ function showOptions(){
 }
 function pick(k){
   if(picked!==null)return;picked=k;
+  if(!(qi in firstTry))firstTry[qi]=!!OPTS()[k].ok;
   optsEl.querySelectorAll('.opt').forEach((b,pos)=>{b.disabled=true;if(OPTS()[order[pos]].ok)b.classList.add('right');});
   if(!OPTS()[k].ok)optsEl.children[order.indexOf(k)].classList.add('wrong');
   t=0;player.ft=0;player.fx=0;mode=OPTS()[k].anim;if(mode==='seq'){deco=Object.assign({},baseDeco);bpool=null;pools=[];}setBanner('');bubble(bB);
   if(reduce)t=mode==='seq'?99:20;
 }
 let advT=null;
+/* 結算：每題以第一次作答算對錯 */
+function summaryHTML(){const done=Object.keys(firstTry).map(Number).sort((a,b)=>a-b),ok=done.filter(i=>firstTry[i]),bad=done.filter(i=>!firstTry[i]);
+  const pct=done.length?Math.round(ok.length/done.length*100):0,stars=pct>=90?'★★★':pct>=70?'★★☆':'★☆☆';
+  let h='<div class="sum"><div class="sum-h">任務結算</div><div class="sum-big">'+stars+'</div><div class="sum-row"><b>'+ok.length+'</b> 題一次答對　<b>'+bad.length+'</b> 題答錯　共作答 '+done.length+'/'+QS.length+' 題（'+pct+'%）</div>';
+  const miss=QS.map((_,i)=>i).filter(i=>!(i in firstTry));
+  if(bad.length){h+='<div class="sum-sub">答錯的題目（點一下重練）</div><div class="sum-list">'+bad.map(i=>'<button type="button" class="sum-q" data-i="'+i+'">'+(i+1)+'. '+QS[i].title.replace(/[<>&]/g,'')+'</button>').join('')+'</div>';}
+  else h+='<div class="sum-sub">全部一次答對，太強了！</div>';
+  if(miss.length)h+='<div class="sum-sub">還沒作答：'+miss.length+' 題（可用上方「選關」補做）</div>';
+  return h+'</div>';}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.sum-q');if(!b)return;clearTimeout(advT);qi=+b.dataset.i;reset();window.scrollTo({top:0,behavior:'smooth'});});
+(function(){const st=document.createElement('style');st.textContent=`
+.sum{margin-top:12px;border:2px solid var(--accent);border-radius:10px;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.sum-h{font-weight:900;font-size:1.15rem}.sum-big{font-size:2rem;color:#d9a400;letter-spacing:.1em;line-height:1}
+.sum-sub{font-size:.92rem;color:var(--muted);font-weight:700}.sum-list{display:flex;flex-wrap:wrap;gap:6px}
+.sum-q{all:unset;cursor:pointer;padding:8px 10px;border:1.5px solid var(--bad);color:var(--bad);border-radius:6px;font-size:.95rem;background:var(--surface)}
+.sum-q:focus-visible{outline:3px solid var(--accent)}
+@media (max-width:520px){body{font-size:17px}h1{font-size:1.35rem}.opt{padding:15px 14px;font-size:1.02rem}.btn{padding:14px 18px;font-size:1.02rem}.tag{font-size:12px}}
+`;document.head.appendChild(st);})();
 function finish(){
   if(ended)return;ended=true;mode='done';if(!tomb)bubble(bB);bubble(bP);
   const o=OPTS()[picked],right=OPTS().find(x=>x.ok),isLast=qi===QS.length-1;
   if(o.ok&&view==='side'){const p={x:160,y:90};for(let i=0;i<14;i++){const a=i/14*6.283;stars.push({x:p.x,y:p.y,vx:Math.cos(a)*80,vy:Math.sin(a)*80-30,l:.8});}}
   let tail;
   if(o.ok&&!isLast)tail='<p class="hint" style="margin-top:10px" id="autoHint">馬上進入下一題……</p><div class="row"><button class="btn sec" id="again" type="button">重玩這一題</button><button class="btn" id="nextQ" type="button">下一題</button></div>';
-  else if(o.ok)tail='<p class="hint" style="margin-top:10px">🎖 全流程完成！</p><div class="row"><button class="btn sec" id="again" type="button">重玩這一題</button><button class="btn" id="restart" type="button">從第 1 題重來</button></div>';
+  else if(o.ok)tail=summaryHTML()+'<p class="hint" style="margin-top:10px">🎖 全流程完成！</p><div class="row"><button class="btn sec" id="again" type="button">重玩這一題</button><button class="btn" id="restart" type="button">從第 1 題重來</button></div>';
   else tail='<div class="row"><button class="btn" id="again" type="button">重新遊玩這一題</button></div>';
   fbEl.innerHTML=`<div class="fb ${o.ok?'':'bad'}"><strong>${o.ok?'答對了':'這樣做不對'}</strong><p id="e1"></p>${o.ok?'':'<p id="e2" style="margin-top:6px"></p>'}<p class="pt" id="e3"></p></div>${tail}`;
   fbEl.querySelector('#e1').textContent=o.exp;
