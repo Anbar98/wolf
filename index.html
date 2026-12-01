@@ -563,6 +563,72 @@ reset();
 if(reduce&&qi===0){mode='wait';buddy.pose='hitA5';setBanner('同袍中彈倒地！');showOptions();}
 requestAnimationFrame(loop);
 
+/* ===== 野狼 開始畫面＋主手命名（start.js，接在 engine.js 之後、tracker.js 之前） ===== */
+let WOLF_STARTED=false;
+const WOLF_CREDIT='製作：黃鈿翔';
+let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){return '';}})();
+(function(){
+  /* 開始前畫面靜止 */
+  const _upd=update;update=function(dt){if(WOLF_STARTED)_upd(dt);};
+  /* 名字顯示在主手頭上（側視畫面） */
+  const _draw=draw;
+  draw=function(){_draw.apply(this,arguments);
+    if(!WOLF_STARTED||!WOLF_NAME||!player)return;
+    let x,base,spr;
+    if(view==='ccp'&&player.dragX!=null){x=player.dragX;base=165;spr='drag0';}
+    else if(view==='side'&&mode!=='tacIntro'){
+      if(player.dragX!=null){x=player.dragX;base=GY+2;spr='drag0';}
+      else if(player.comb){x=buddy.x-12;base=GY+1;spr=player.comb;}
+      else{x=player.x;base=GY-(player.bob||0);spr=player.pose;}
+      x-=cam;}
+    else return;
+    const h=(AR[spr]||[0,0,0,40])[3];
+    g.save();g.font='9px "DotGothic16","Noto Sans TC",monospace';g.textAlign='center';g.textBaseline='bottom';
+    g.lineWidth=3;g.strokeStyle='#000';g.strokeText(WOLF_NAME,Math.round(x),Math.round(base-h-2));
+    g.fillStyle='#ffe066';g.fillText(WOLF_NAME,Math.round(x),Math.round(base-h-2));g.restore();};
+
+  /* 樣式 */
+  const st=document.createElement('style');st.textContent=`
+.wcredit{font-size:11px;color:var(--muted);text-align:right;margin-bottom:-10px}
+.wstart{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.wstart[hidden]{display:none}
+.wstart .box{width:100%;max-width:420px;background:var(--surface);border:3px solid #1b2112;border-radius:10px;padding:22px 20px;display:flex;flex-direction:column;gap:14px;align-items:center;position:relative;text-align:center}
+.wstart .credit{position:absolute;top:8px;right:12px;font-size:11px;color:var(--muted)}
+.wstart h2{font-family:var(--f-pixel);font-size:2.6rem;margin:6px 0 0;letter-spacing:.12em;line-height:1}
+.wstart .sub{margin:0;color:var(--muted);font-size:.92rem}
+.wstart canvas{width:84px;height:135px;image-rendering:pixelated;image-rendering:crisp-edges}
+.wstart label{align-self:stretch;text-align:left;font-weight:700;font-size:.9rem;display:flex;flex-direction:column;gap:6px}
+.wstart input{font:inherit;font-size:1rem;padding:10px 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.wstart input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.wstart .hint{font-size:.8rem;color:var(--muted);font-weight:400}`;document.head.appendChild(st);
+
+  /* 主畫面右上角製作者 */
+  const cr=document.createElement('div');cr.className='wcredit';cr.textContent=WOLF_CREDIT;
+  const wrap=document.querySelector('.wrap');wrap.insertBefore(cr,wrap.firstChild);
+
+  /* 開始畫面 */
+  const ov=document.createElement('div');ov.className='wstart';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','開始畫面');
+  const n=QS.length,from=qi>0?`從第 ${qi+1} 題開始`:'開始任務';
+  ov.innerHTML=`<div class="box"><span class="credit"></span>
+<h2>野狼</h2><p class="sub">CLS 戰傷救護・全流程任務（共 ${n} 題）</p>
+<canvas width="28" height="45" aria-hidden="true"></canvas>
+<label>主手名稱<input id="wName" maxlength="10" autocomplete="off" placeholder="例：野狼一號"><span class="hint">會顯示在角色頭上，請勿使用真實姓名。可留白。</span></label>
+<button class="btn" id="wolfStart" type="button"></button>
+<p class="sub" style="font-size:.8rem">開始後可從上方「選關」跳到任何一題</p></div>`;
+  ov.querySelector('.credit').textContent=WOLF_CREDIT;ov.querySelector('#wolfStart').textContent=from;
+  document.body.appendChild(ov);
+  const inp=ov.querySelector('#wName');inp.value=WOLF_NAME;
+  const pc=ov.querySelector('canvas'),pg=pc.getContext('2d');
+  function hero(){const r=AR.hero0;if(!ATL.complete){ATL.addEventListener('load',hero,{once:true});return;}pg.imageSmoothingEnabled=false;pg.drawImage(ATL,r[0],r[1],r[2],r[3],0,0,28,45);}hero();
+  function go(){
+    WOLF_NAME=inp.value.replace(/\s+/g,' ').trim().slice(0,10);
+    try{localStorage.setItem('wolf_name',WOLF_NAME);}catch(e){}
+    ov.hidden=true;WOLF_STARTED=true;reset();window.scrollTo({top:0});}
+  ov.querySelector('#wolfStart').onclick=go;
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go();}});
+})();
+
 /* ===== 野狼 後台數據＋意見回饋（tracker.js，接在 engine.js 之後） =====
    只收匿名資料：隨機玩家代號、作答、裝置類型。不收姓名、單位、帳號。
    WOLF_API 填 Google Apps Script 網頁應用程式網址；空白＝不送資料（預覽用）。 */
@@ -582,7 +648,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
   let seq=0,cause='',lastOk=null,shownAt=Date.now(),inSession=0;
   const tries=JSON.parse(ls.get('wolf_tries')||'{}');
   function base(ev){const Q=QS[qi];return {ver:WOLF_VER,pid,sid,isNew:isNew?'新玩家':'回訪',dev,os,sw:screen.width,
-    ev,seq:++seq,idx:qi+1,no:Q.no,title:Q.title,phase:Q.phase,stay:Math.round((Date.now()-t0)/1000)};}
+    name:(typeof WOLF_NAME==='string'?WOLF_NAME:''),ev,seq:++seq,idx:qi+1,no:Q.no,title:Q.title,phase:Q.phase,stay:Math.round((Date.now()-t0)/1000)};}
   function send(d,beacon){if(!WOLF_API)return;const body=JSON.stringify(d);
     try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon(WOLF_API,new Blob([body],{type:'text/plain'}));return;}
       fetch(WOLF_API,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body}).catch(()=>{});}catch(e){}}
@@ -590,11 +656,12 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
 
   /* 判斷怎麼進到這一題 */
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;
-    if(b.id==='again')cause=lastOk?'重玩（答對後）':'重玩（答錯後）';else if(b.id==='nextQ')cause='按下一題';else if(b.id==='restart')cause='從第1題重來';},true);
+    if(b.id==='wolfStart')cause=qi>0?'開始（網址跳題）':'開始（首次載入）';else if(b.id==='again')cause=lastOk?'重玩（答對後）':'重玩（答錯後）';else if(b.id==='nextQ')cause='按下一題';else if(b.id==='restart')cause='從第1題重來';},true);
   document.addEventListener('change',e=>{if(e.target&&e.target.id==='lvl')cause='選關';},true);
 
   /* 每題停留時間：離開這一題（換題、重玩、關閉）時送出 */
-  let cur={qi,t:Date.now()};
+  const gated=typeof WOLF_STARTED!=='undefined'&&!WOLF_STARTED;
+  let cur=gated?null:{qi,t:Date.now()};
   function dwell(beacon){if(!cur)return;const Q=QS[cur.qi],d=base('停留');
     Object.assign(d,{idx:cur.qi+1,no:Q.no,title:Q.title,phase:Q.phase,secs:Math.round((Date.now()-cur.t)/100)/10});send(d,beacon);cur=null;}
   const _reset=reset;
@@ -646,6 +713,6 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
   /* 引擎已先跑過第一次 reset()，補記開場 */
   const h=parseInt(location.hash.slice(1));
   wolfTrack('開啟遊戲',{how:(h>=1&&h<=QS.length)?'網址跳題':'首次載入',ref:document.referrer?new URL(document.referrer).hostname:''});
-  inSession=1;wolfTrack('進題',{how:(h>=1&&h<=QS.length)?'網址跳題':'首次載入',nth:1});
+  if(!gated){inSession=1;wolfTrack('進題',{how:(h>=1&&h<=QS.length)?'網址跳題':'首次載入',nth:1});}
 })();
 </script>
