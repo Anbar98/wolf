@@ -1,4 +1,4 @@
-<title>野狼 美術版</title>
+<title>CLS End-to-end task TEST</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=DotGothic16&display=swap">
 <style>
@@ -595,7 +595,7 @@ let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){r
 .wstart[hidden]{display:none}
 .wstart .box{width:100%;max-width:420px;background:var(--surface);border:3px solid #1b2112;border-radius:10px;padding:22px 20px;display:flex;flex-direction:column;gap:14px;align-items:center;position:relative;text-align:center}
 .wstart .credit{position:absolute;top:8px;right:12px;font-size:11px;color:var(--muted)}
-.wstart h2{font-family:var(--f-pixel);font-size:2.6rem;margin:6px 0 0;letter-spacing:.12em;line-height:1}
+.wstart h2{font-family:var(--f-pixel);font-size:clamp(1.5rem,7.5vw,2.3rem);margin:10px 0 0;letter-spacing:.03em;line-height:1.1}
 .wstart .sub{margin:0;color:var(--muted);font-size:.92rem}
 .wstart canvas{width:84px;height:135px;image-rendering:pixelated;image-rendering:crisp-edges}
 .wstart label{align-self:stretch;text-align:left;font-weight:700;font-size:.9rem;display:flex;flex-direction:column;gap:6px}
@@ -611,9 +611,9 @@ let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){r
   const ov=document.createElement('div');ov.className='wstart';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','開始畫面');
   const n=QS.length,from=qi>0?`從第 ${qi+1} 題開始`:'開始任務';
   ov.innerHTML=`<div class="box"><span class="credit"></span>
-<h2>野狼</h2><p class="sub">CLS 戰傷救護・全流程任務（共 ${n} 題）</p>
+<h2>TCCC-CLS Practice</h2><p class="sub">End-to-end task（共 ${n} 題）</p>
 <canvas width="28" height="45" aria-hidden="true"></canvas>
-<label>主手名稱<input id="wName" maxlength="10" autocomplete="off" placeholder="例：野狼一號"><span class="hint">會顯示在角色頭上，請勿使用真實姓名。可留白。</span></label>
+<label>主手名稱<input id="wName" maxlength="10" autocomplete="off" placeholder="例：伊隆馬斯克"><span class="hint">會顯示在角色頭上，請勿使用真實姓名。可留白。</span></label>
 <button class="btn" id="wolfStart" type="button"></button>
 <p class="sub" style="font-size:.8rem">開始後可從上方「選關」跳到任何一題</p></div>`;
   ov.querySelector('.credit').textContent=WOLF_CREDIT;ov.querySelector('#wolfStart').textContent=from;
@@ -678,7 +678,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
   /* 離開：切走分頁或關閉 */
   let leftSent=false;
   function leave(){if(leftSent)return;leftSent=true;dwell(true);send(Object.assign(base('離開'),{answered:picked!==null?'已作答':'未作答'}),true);}
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leave();else if(leftSent){leftSent=false;cur={qi,t:Date.now()};wolfTrack('回來繼續');}});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leave();else if(leftSent){leftSent=false;if(typeof WOLF_STARTED==='undefined'||WOLF_STARTED)cur={qi,t:Date.now()};wolfTrack('回來繼續');}});
   window.addEventListener('pagehide',leave);
 
   /* ---------- 意見回饋按鈕 ---------- */
