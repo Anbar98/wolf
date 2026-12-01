@@ -571,7 +571,10 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
 (function(){
   const ls={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
   const rid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
-  let pid=ls.get('wolf_pid');const isNew=!pid;if(!pid){pid='P'+rid();ls.set('wolf_pid',pid);}
+  /* 教官測試：網址後面加 ?test ，玩家代號會變成 TEST 開頭，之後可整批刪掉 */
+  const isTest=/[?&]test/.test(location.search);if(isTest)ls.set('wolf_test','1');
+  const pk=isTest||ls.get('wolf_test')?'wolf_pid_test':'wolf_pid',pre=pk==='wolf_pid'?'P':'TEST-';
+  let pid=ls.get(pk);const isNew=!pid;if(!pid){pid=pre+rid();ls.set(pk,pid);}
   const sid='S'+rid(),t0=Date.now();
   const ua=navigator.userAgent;
   const dev=/iPad|Tablet/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'平板':/Mobi|Android|iPhone/i.test(ua)?'手機':'電腦';
