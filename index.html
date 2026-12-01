@@ -365,7 +365,7 @@ function reset(){
   document.getElementById('title').textContent=Q.title;document.getElementById('q').textContent=Q.q;
   const s=document.getElementById('sit');s.textContent=Q.sit;s.hidden=!Q.sit;
   document.getElementById('phase').textContent=Q.phase;
-  document.getElementById('prog').textContent='野狼 · CLS 全流程 · 第 '+(qi+1)+'/'+QS.length+' 題（題庫 #'+Q.no+'）';
+  clearInterval(cdT);const rp=WOLF_RUN.list.indexOf(qi);document.getElementById('prog').textContent='野狼 · '+WOLF_RUN.level+' · 第 '+(rp>=0?rp+1:'—')+'/'+WOLF_RUN.list.length+' 題（題庫 #'+Q.no+'）';
   optsEl.innerHTML='';fbEl.innerHTML='';picked=null;if(window.lvlSel)lvlSel.value=qi;
 }
 function toWait(){mode='wait';showOptions();}
@@ -535,13 +535,23 @@ function pick(k){
   t=0;player.ft=0;player.fx=0;mode=OPTS()[k].anim;if(mode==='seq'){deco=Object.assign({},baseDeco);bpool=null;pools=[];}setBanner('');bubble(bB);
   if(reduce)t=mode==='seq'?99:20;
 }
-let advT=null;
+let advT=null,cdT=null;
+/* ===== 難度：初階10／中階20／高階30／全流程44；隨機抽題但照原順序出題 ===== */
+const LEVELS=[['初階',10],['中階',20],['高階',30],['全流程',0]];
+let WOLF_RUN={level:'全流程',list:QS.map((_,i)=>i)};
+function setRun(level){const L=LEVELS.find(x=>x[0]===level)||LEVELS[3],n=L[1]&&L[1]<QS.length?L[1]:QS.length;
+  let idx=QS.map((_,i)=>i);if(n<QS.length){for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}idx=idx.slice(0,n).sort((a,b)=>a-b);}
+  WOLF_RUN={level:L[0],list:idx};for(const k in firstTry)delete firstTry[k];qi=idx[0];buildSel();}
+function runPos(){return WOLF_RUN.list.indexOf(qi);}
+function nextIdx(){return WOLF_RUN.list.find(i=>i>qi);}
+function wolfIsLast(){return nextIdx()===undefined;}
+function goNext(){clearInterval(cdT);clearTimeout(advT);const n=nextIdx();if(n===undefined)return;qi=n;reset();window.scrollTo({top:0,behavior:'smooth'});}
 /* 結算：每題以第一次作答算對錯 */
-function summaryHTML(){const done=Object.keys(firstTry).map(Number).sort((a,b)=>a-b),ok=done.filter(i=>firstTry[i]),bad=done.filter(i=>!firstTry[i]);
+function summaryHTML(){const done=Object.keys(firstTry).map(Number).filter(i=>WOLF_RUN.list.includes(i)).sort((a,b)=>a-b),ok=done.filter(i=>firstTry[i]),bad=done.filter(i=>!firstTry[i]);
   const pct=done.length?Math.round(ok.length/done.length*100):0,stars=pct>=90?'★★★':pct>=70?'★★☆':'★☆☆';
-  let h='<div class="sum"><div class="sum-h">任務結算</div><div class="sum-big">'+stars+'</div><div class="sum-row"><b>'+ok.length+'</b> 題一次答對　<b>'+bad.length+'</b> 題答錯　共作答 '+done.length+'/'+QS.length+' 題（'+pct+'%）</div>';
-  const miss=QS.map((_,i)=>i).filter(i=>!(i in firstTry));
-  if(bad.length){h+='<div class="sum-sub">答錯的題目（點一下重練）</div><div class="sum-list">'+bad.map(i=>'<button type="button" class="sum-q" data-i="'+i+'">'+(i+1)+'. '+QS[i].title.replace(/[<>&]/g,'')+'</button>').join('')+'</div>';}
+  let h='<div class="sum"><div class="sum-h">任務結算・'+WOLF_RUN.level+'</div><div class="sum-big">'+stars+'</div><div class="sum-row"><b>'+ok.length+'</b> 題一次答對　<b>'+bad.length+'</b> 題答錯　共作答 '+done.length+'/'+WOLF_RUN.list.length+' 題（'+pct+'%）</div>';
+  const miss=WOLF_RUN.list.filter(i=>!(i in firstTry));
+  if(bad.length){h+='<div class="sum-sub">答錯的題目（點一下重練）</div><div class="sum-list">'+bad.map(i=>'<button type="button" class="sum-q" data-i="'+i+'">'+(WOLF_RUN.list.indexOf(i)+1)+'. '+QS[i].title.replace(/[<>&]/g,'')+'</button>').join('')+'</div>';}
   else h+='<div class="sum-sub">全部一次答對，太強了！</div>';
   if(miss.length)h+='<div class="sum-sub">還沒作答：'+miss.length+' 題（可用上方「選關」補做）</div>';
   return h+'</div>';}
@@ -556,31 +566,33 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 `;document.head.appendChild(st);})();
 function finish(){
   if(ended)return;ended=true;mode='done';if(!tomb)bubble(bB);bubble(bP);
-  const o=OPTS()[picked],right=OPTS().find(x=>x.ok),isLast=qi===QS.length-1;
+  const o=OPTS()[picked],right=OPTS().find(x=>x.ok),isLast=wolfIsLast();
   if(o.ok&&view==='side'){const p={x:160,y:90};for(let i=0;i<14;i++){const a=i/14*6.283;stars.push({x:p.x,y:p.y,vx:Math.cos(a)*80,vy:Math.sin(a)*80-30,l:.8});}}
   let tail;
-  if(o.ok&&!isLast)tail='<p class="hint" style="margin-top:10px" id="autoHint">馬上進入下一題……</p><div class="row"><button class="btn sec" id="again" type="button">重玩這一題</button><button class="btn" id="nextQ" type="button">下一題</button></div>';
-  else if(o.ok)tail=summaryHTML()+'<p class="hint" style="margin-top:10px">🎖 全流程完成！</p><div class="row"><button class="btn sec" id="again" type="button">重玩這一題</button><button class="btn" id="restart" type="button">從第 1 題重來</button></div>';
+  if(o.ok&&!isLast)tail='<p class="hint" style="margin-top:10px" id="autoHint">看完說明後按「下一題」，或等倒數結束自動進入。</p><div class="row"><button class="btn sec" id="again" type="button">重玩這一題</button><button class="btn" id="nextQ" type="button">下一題（10）</button></div>';
+  else if(o.ok)tail=summaryHTML()+'<p class="hint" style="margin-top:10px">🎖 '+WOLF_RUN.level+'任務完成！</p><div class="row"><button class="btn sec" id="again" type="button">重玩這一題</button><button class="btn" id="restart" type="button">再來一局</button></div>';
   else tail='<div class="row"><button class="btn" id="again" type="button">重新遊玩這一題</button></div>';
   fbEl.innerHTML=`<div class="fb ${o.ok?'':'bad'}"><strong>${o.ok?'答對了':'這樣做不對'}</strong><p id="e1"></p>${o.ok?'':'<p id="e2" style="margin-top:6px"></p>'}<p class="pt" id="e3"></p></div>${tail}`;
   fbEl.querySelector('#e1').textContent=o.exp;
   if(!o.ok)fbEl.querySelector('#e2').textContent='應該：'+right.t+'　'+right.exp.replace(/^正確。/,'');
   fbEl.querySelector('#e3').textContent='重點：'+QS[qi].pt;
-  const ag=document.getElementById('again');if(ag)ag.onclick=()=>{clearTimeout(advT);reset();};
-  const nx=document.getElementById('nextQ');if(nx)nx.onclick=()=>{clearTimeout(advT);qi++;reset();window.scrollTo({top:0,behavior:'smooth'});};
-  const rs=document.getElementById('restart');if(rs)rs.onclick=()=>{qi=0;reset();window.scrollTo({top:0,behavior:'smooth'});};
-  if(o.ok&&!isLast){clearTimeout(advT);advT=setTimeout(()=>{qi++;reset();window.scrollTo({top:0,behavior:'smooth'});},3200);}
+  const ag=document.getElementById('again');if(ag)ag.onclick=()=>{clearInterval(cdT);clearTimeout(advT);reset();};
+  const nx=document.getElementById('nextQ');if(nx)nx.onclick=goNext;
+  const rs=document.getElementById('restart');if(rs)rs.onclick=()=>{setRun(WOLF_RUN.level);reset();window.scrollTo({top:0,behavior:'smooth'});};
+  if(o.ok&&!isLast){clearTimeout(advT);clearInterval(cdT);let left=10;cdT=setInterval(()=>{left--;const b=document.getElementById('nextQ');if(b)b.textContent='下一題（'+left+'）';if(left<=0)goNext();},1000);}
 }
 
-/* ===== 選關：可直接跳到任一題，答對也能重玩 ===== */
+/* ===== 選關：列出這一局抽到的題目，可直接跳題、答對也能重玩 ===== */
 (function(){const hd=document.querySelector('header');const wrap=document.createElement('div');
   wrap.style.cssText='display:flex;gap:8px;align-items:center;margin-top:6px';
   const lb=document.createElement('label');lb.textContent='選關';lb.htmlFor='lvl';lb.style.cssText='font-size:.85rem;color:var(--muted);font-weight:700';
   const sel=document.createElement('select');sel.id='lvl';sel.style.cssText='flex:1;min-width:0;font:inherit;font-size:.9rem;padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)';
-  let grp=null,last='';QS.forEach((Q,i)=>{if(Q.phase!==last){grp=document.createElement('optgroup');grp.label=Q.phase;sel.appendChild(grp);last=Q.phase;}
-    const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+Q.title;grp.appendChild(o);});
-  sel.onchange=()=>{clearTimeout(advT);qi=+sel.value;reset();try{history.replaceState(null,'','#'+(qi+1));}catch(e){}};
+  sel.onchange=()=>{clearInterval(cdT);clearTimeout(advT);qi=+sel.value;reset();};
   wrap.append(lb,sel);hd.appendChild(wrap);window.lvlSel=sel;})();
+function buildSel(){const sel=window.lvlSel;if(!sel)return;sel.innerHTML='';let grp=null,last='';
+  WOLF_RUN.list.forEach((i,k)=>{const Q=QS[i];if(Q.phase!==last){grp=document.createElement('optgroup');grp.label=Q.phase;sel.appendChild(grp);last=Q.phase;}
+    const o=document.createElement('option');o.value=i;o.textContent=(k+1)+'. '+Q.title;grp.appendChild(o);});sel.value=qi;}
+buildSel();
 const jump=parseInt(location.hash.slice(1));if(jump>=1&&jump<=QS.length)qi=jump-1;
 reset();
 if(reduce&&qi===0){mode='wait';buddy.pose='hitA5';setBanner('同袍中彈倒地！');showOptions();}
@@ -624,6 +636,7 @@ let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){r
 .wstart label{align-self:stretch;text-align:left;font-weight:700;font-size:.9rem;display:flex;flex-direction:column;gap:6px}
 .wstart input{font:inherit;font-size:1rem;padding:10px 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
 .wstart input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.wstart .wlv{align-self:stretch;display:grid;grid-template-columns:1fr 1fr;gap:8px}.wstart .wlv .btn{display:flex;flex-direction:column;gap:2px;padding:12px 8px}.wstart .wlv small{font-size:.78rem;font-weight:400;opacity:.85}
 .wstart .hint{font-size:.8rem;color:var(--muted);font-weight:400}`;document.head.appendChild(st);
 
   /* 主畫面右上角製作者 */
@@ -637,8 +650,8 @@ let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){r
 <h2>TCCC-CLS Practice</h2><p class="sub">End-to-end task（共 ${n} 題）</p>
 <canvas width="28" height="45" aria-hidden="true"></canvas>
 <label>主手名稱<input id="wName" maxlength="10" autocomplete="off" placeholder="例：伊隆馬斯克"><span class="hint">會顯示在角色頭上，請勿使用真實姓名。可留白。</span></label>
-<button class="btn" id="wolfStart" type="button"></button>
-<p class="sub" style="font-size:.8rem">開始後可從上方「選關」跳到任何一題</p></div>`;
+<div class="wlv" role="group" aria-label="選擇難度"><button class="btn sec" type="button" data-lv="初階">初階<small>10 題</small></button><button class="btn sec" type="button" data-lv="中階">中階<small>20 題</small></button><button class="btn sec" type="button" data-lv="高階">高階<small>30 題</small></button><button class="btn" type="button" data-lv="全流程">全流程<small>44 題</small></button></div><button class="btn" id="wolfStart" type="button" style="display:none"></button>
+<p class="sub" style="font-size:.8rem">選難度開始任務；題目隨機抽、照流程順序出題</p></div>`;
   ov.querySelector('.credit').textContent=WOLF_CREDIT;ov.querySelector('#wolfStart').textContent=from;
   document.body.appendChild(ov);
   const inp=ov.querySelector('#wName');inp.value=WOLF_NAME;
@@ -649,7 +662,8 @@ let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){r
     try{localStorage.setItem('wolf_name',WOLF_NAME);}catch(e){}
     ov.hidden=true;WOLF_STARTED=true;reset();window.scrollTo({top:0});}
   ov.querySelector('#wolfStart').onclick=go;
-  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go();}});
+  ov.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{if(typeof setRun==='function'&&!(qi>0&&location.hash))setRun(b.dataset.lv);go();});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ov.querySelector('[data-lv="全流程"]').click();}});
 })();
 
 /* ===== 野狼 後台數據＋意見回饋（tracker.js，接在 engine.js 之後） =====
@@ -670,7 +684,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
   const os=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'iOS':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':'其他';
   let seq=0,cause='',lastOk=null,shownAt=Date.now(),inSession=0;
   const tries=JSON.parse(ls.get('wolf_tries')||'{}');
-  function base(ev){const Q=QS[qi];return {ver:WOLF_VER,pid,sid,isNew:isNew?'新玩家':'回訪',dev,os,sw:screen.width,
+  function base(ev){const Q=QS[qi],R=typeof WOLF_RUN==='object'?WOLF_RUN:null;return {ver:WOLF_VER+(R?'｜'+R.level+'('+R.list.length+'題)':''),pid,sid,isNew:isNew?'新玩家':'回訪',dev,os,sw:screen.width,
     name:(typeof WOLF_NAME==='string'?WOLF_NAME:''),ev,seq:++seq,idx:qi+1,no:Q.no,title:Q.title,phase:Q.phase,stay:Math.round((Date.now()-t0)/1000)};}
   function send(d,beacon){if(!WOLF_API)return;const body=JSON.stringify(d);
     try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon(WOLF_API,new Blob([body],{type:'text/plain'}));return;}
@@ -679,7 +693,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
 
   /* 判斷怎麼進到這一題 */
   document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;
-    if(b.id==='wolfStart')cause=qi>0?'開始（網址跳題）':'開始（首次載入）';else if(b.id==='again')cause=lastOk?'重玩（答對後）':'重玩（答錯後）';else if(b.id==='nextQ')cause='按下一題';else if(b.id==='restart')cause='從第1題重來';},true);
+    if(b.dataset&&b.dataset.lv)cause='開始（'+b.dataset.lv+'）';else if(b.id==='wolfStart')cause=qi>0?'開始（網址跳題）':'開始（首次載入）';else if(b.id==='again')cause=lastOk?'重玩（答對後）':'重玩（答錯後）';else if(b.id==='nextQ')cause='按下一題';else if(b.id==='restart')cause='從第1題重來';},true);
   document.addEventListener('change',e=>{if(e.target&&e.target.id==='lvl')cause='選關';},true);
 
   /* 每題停留時間：離開這一題（換題、重玩、關閉）時送出 */
@@ -696,7 +710,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
   pick=function(k){const first=picked===null;_pick.apply(this,arguments);if(!first)return;
     const Q=QS[qi],o=OPTS()[k];tries[Q.id]=(tries[Q.id]||0)+1;ls.set('wolf_tries',JSON.stringify(tries));lastOk=!!o.ok;
     wolfTrack('作答',{opt:o.t,ok:o.ok?1:0,attempt:tries[Q.id],secs:Math.round((Date.now()-shownAt)/100)/10,
-      done:(o.ok&&qi===QS.length-1)?'完成全流程':''});};
+      done:(o.ok&&(typeof wolfIsLast==='function'?wolfIsLast():qi===QS.length-1))?'完成全流程':''});};
 
   /* 離開：切走分頁或關閉 */
   let leftSent=false;
