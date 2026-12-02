@@ -672,12 +672,13 @@ function wolfBuildQS(C){
   /* #30.5 傷票止血帶欄 */
   if(L.length){const l=L[0],conv=l.type==='open'&&!C.shock,tm=conv?'1458':'1452';
     const box={armL:'左臂',armR:'右臂',legL:'左腿',legR:'右腿'}[l.key];
-    const ch=[['種類：CAT',1],['時間：'+tm,1],['種類：EKG',0,'EKG 是心電圖，不是止血帶'],['長度：7 碼',0,'止血帶欄只寫種類和時間，不寫長度'],['時間：1530',0,'1530 是現在填傷票的時間，不是綁止血帶的時間'],
-      conv?['時間：1452',0,'1452 是 CUF 舊止血帶的時間；現在有效的是 1458 新綁的']:['時間：約 30 分鐘前',0,'要寫幾點幾分，後送人員才算得出綁了多久']].sort(()=>Math.random()-.5);
+    const TQK=['CAT','SAM','EMG','X8T'],ty=wolfPk(TQK),oty=wolfPk(TQK.filter(x=>x!==ty));
+    const ch=[['種類：'+ty,1],['時間：'+tm,1],['種類：'+oty,0,'這次綁的是 '+ty+'，不是 '+oty],['種類：EKG',0,'EKG 是心電圖，不是止血帶'],['長度：7 碼',0,'止血帶欄只寫種類和時間，不寫長度'],
+      conv?['時間：1452',0,'1452 是 CUF 舊止血帶的時間；現在有效的是 1458 新綁的']:['時間：1530',0,'1530 是現在填傷票的時間，不是綁止血帶的時間']].sort(()=>Math.random()-.5);
     const i30=out.findIndex(x=>x.no===30);
-    out.splice(i30+1,0,{no:30.5,phase:TAC,title:'傷票：止血帶',ui:'multi',rec:'t',sit:'回想：CUF 綁止血帶時是 1452'+(conv?'，TFC 改綁新止血帶是 1458':'')+'。',
+    out.splice(i30+1,0,{no:30.5,phase:TAC,title:'傷票：止血帶',ui:'multi',rec:'t',sit:'回想：CUF 綁的是 '+ty+' 止血帶，時間 1452'+(conv?'；TFC 用 CLS 包的 '+ty+' 改綁，時間 1458':'')+'。',
       head:'<div class="ticket"><div class="tk-h">TCCC 戰鬥傷患照護紀錄卡（DD1380）・止血帶</div><div class="tk-s"><b>TQ：'+box+'</b>　種類：＿＿＿　時間：＿＿＿</div></div>',
-      q:'止血帶欄要填什麼？（選 2 個）',pt:'傷票止血帶欄：寫種類和綁上的時間（幾點幾分），後送人員才知道綁了多久。',choices:ch,
+      q:'止血帶欄要填什麼？（選 2 個）',pt:'傷票止血帶欄：寫種類（CAT、SAM、EMG、X8T）和綁上的時間（幾點幾分），後送人員才知道綁了多久。',choices:ch,
       opts:[{t:'都選對了',ok:1,r:'止血帶欄填寫正確',d:'card',exp:''},{t:'選得不完全對',ok:0,r:'止血帶欄有錯',d:'dim',exp:''}]});}
   const QW={'你該？':'這時你該怎麼做？','你會？':'這時你會怎麼做？','接下來？':'接下來要做什麼？','你要？':'這時你要做什麼？','你決定？':'這時你決定怎麼做？'};
   out.forEach(q=>{if(QW[q.q])q.q=QW[q.q];});
