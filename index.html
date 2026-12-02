@@ -55,6 +55,7 @@ footer{font-size:.82rem;color:var(--muted)}
 .bubble[hidden]{display:none}
 .row{display:flex;gap:10px;margin-top:10px}
 .sweep{display:flex;flex-direction:column;gap:8px;align-items:center}.sweep-svg{width:min(260px,70vw);height:auto;touch-action:manipulation}.sweep .btn{max-width:320px}
+.ticket{border:2px solid #1d221c;border-radius:4px;background:#fbfaf3;color:#1d221c;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}.tk-h{font-weight:900;text-align:center;border-bottom:2px solid #1d221c;padding-bottom:4px}.tk-s{font-size:12px;color:#555}.tk-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border-bottom:1px solid #bbb;padding:4px 0}.tk-l{font-weight:700;min-width:5em}.tk-c{all:unset;cursor:pointer;display:inline-flex;gap:3px;align-items:center;padding:2px 4px;border-radius:4px}.tk-c.on{background:#e8e2c0}.tk-c.right{outline:2px solid #2f7a3a}.tk-c.wrong{outline:2px solid #b3261e;background:#fbe9e7}.tk-b{font-size:16px}
 .multi{display:flex;flex-direction:column;gap:8px}.mopt.on{border-color:var(--accent)}
 .pickcase{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pickcase select,.pickcase button{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
 .btn.sec{background:transparent;color:var(--fg);border:2px solid var(--line)}
@@ -268,7 +269,20 @@ const wolfFlip=s=>s.replace(/[左右]/g,x=>x==='左'?'右':'左');
 /* 掃血點選題（Q.ui='sweep'）：引擎的 showOptions 開頭呼叫 wolfCustomUI(Q,optsEl)，回傳 true 就不畫選項 */
 const WOLF_SWEEP={need:['neck','pitR','pitL','groinR','groinL','uaR','uaL','faR','faL','thR','thL','caR','caL'],
   name:{head:'頭部',neck:'頸部',chest:'胸部',abd:'腹部',pelvis:'骨盆',pitR:'右腋下',pitL:'左腋下',groinR:'右鼠蹊',groinL:'左鼠蹊',uaR:'右上臂',uaL:'左上臂',faR:'右前臂',faL:'左前臂',thR:'右大腿',thL:'左大腿',caR:'右小腿',caL:'左小腿'}};
-function wolfCustomUI(Q,el){if(Q.ui==='multi')return wolfMultiUI(Q,el);if(Q.ui!=='sweep')return false;
+function wolfTicketUI(Q,el){el.innerHTML='';const sel=new Set(),box=document.createElement('div');box.className='ticket';
+  box.innerHTML='<div class="tk-h">TCCC 戰鬥傷患照護紀錄卡（DD1380）・處置方式</div><div class="tk-s">在已做的處置前打勾</div>';const cells=[];
+  Q.rows.forEach(r=>{const row=document.createElement('div');row.className='tk-row';row.innerHTML='<span class="tk-l"></span>';row.firstChild.textContent=r[0];
+    r[1].forEach(c=>{const b=document.createElement('button');b.type='button';b.className='tk-c';b.innerHTML='<span class="tk-b">□</span><span></span>';b.lastChild.textContent=c[0];
+      const id=cells.length;cells.push({b,c});b.onclick=()=>{sel.has(id)?sel.delete(id):sel.add(id);b.firstChild.textContent=sel.has(id)?'☑':'□';b.classList.toggle('on',sel.has(id));};row.appendChild(b);});
+    box.appendChild(row);});
+  const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='送出傷票';
+  go.onclick=()=>{const miss=cells.filter((x,i)=>x.c[1]&&!sel.has(i)),wrong=cells.filter((x,i)=>!x.c[1]&&sel.has(i));
+    cells.forEach((x,i)=>{x.b.disabled=true;if(x.c[1])x.b.classList.add('right');else if(sel.has(i))x.b.classList.add('wrong');});go.disabled=true;
+    const pass=Q.opts.find(o=>o.ok),fail=Q.opts.find(o=>!o.ok);pass.exp='已做處置：'+cells.filter(x=>x.c[1]).map(x=>x.c[0]).join('、')+'。';
+    fail.exp=(miss.length?'漏勾：'+miss.map(x=>x.c[0]+(x.c[2]?'（'+x.c[2]+'）':'')).join('、')+'。':'')+(wrong.length?'多勾：'+wrong.map(x=>x.c[0]+(x.c[2]?'（'+x.c[2]+'）':'')).join('、')+'。':'');
+    pick(Q.opts.indexOf(miss.length||wrong.length?fail:pass));};
+  box.appendChild(go);el.appendChild(box);const ph=document.createElement('span');ph.hidden=true;el.appendChild(ph);return true;}
+function wolfCustomUI(Q,el){if(Q.ui==='multi')return wolfMultiUI(Q,el);if(Q.ui==='ticket')return wolfTicketUI(Q,el);if(Q.ui!=='sweep')return false;
   const S=[['head','circle',50,12,9],['neck','rect',45,21,10,7],['chest','rect',35,28,30,20],['abd','rect',37,48,26,14],['pelvis','rect',36,62,28,10],
     ['pitR','circle',33,31,4.5],['pitL','circle',67,31,4.5],['groinR','circle',41,73,4.5],['groinL','circle',59,73,4.5],
     ['uaR','rect',22,28,10,22],['uaL','rect',68,28,10,22],['faR','rect',18,51,10,22],['faL','rect',72,51,10,22],
@@ -539,7 +553,17 @@ function wolfBuildQS(C){
     if(L.length)cands.push([If.map(x=>{const l=L.find(l=>l.label===x);return l?l.name+'大出血':x;}).join('、'),'沒寫清楚是什麼傷','TACEVAC 已經知道所有傷口，四肢要寫清楚是什麼傷。']);
     cands.push([If.slice(0,-1).join('、'),'漏了'+If[If.length-1]+'！','漏了'+If[If.length-1]+'。']);
     q.opts=[{t:okT,ok:1,r:'都標對了',d:'card',exp:'以傷患的左右標示，傷情都要標清楚。'}].concat(cands.slice(0,2).map(c=>({t:c[0],ok:0,r:c[1],d:'dim',exp:c[2]})));add(q);}
-  {const q=B(30);if(!C.hasTQ){q.pt='T：只勾已做處置，沒做的不能勾。';q.opts=[
+  {const anyFx=L.some(l=>l.type==='open')||(C.extra&&C.extra.type!=='amp'),med=(C.avpu==='A'||C.avpu==='V')&&C.willing,eye=C.eye?C.eye.side:'';
+    const why=(ok,y,n)=>ok?y:n;
+    add({no:30,phase:TAC,title:'傷票：T 處置',ui:'ticket',sit:'翻到傷票背面，填寫處置方式。',q:'把這位傷患已做的處置勾起來。',pt:'T：只勾已做的處置，沒做的不能勾。',
+      rows:[['C 止血帶',[['四肢',C.hasTQ,why(C.hasTQ,'有綁四肢止血帶','沒有綁止血帶')],['交界處',0,'交界處是填塞，不是止血帶'],['軀幹',0,'沒有用']]],
+        ['填塞物',[['止血紗布',!!J,why(J,'交界處有填塞','沒有填塞')],['彈性繃帶',0,'填塞用的是止血紗布'],['其他',0,'沒有用']]],
+        ['A 呼吸道',[['鼻咽管',1,'有置入鼻咽'],['氣切',0,'不是 CLS 的處置'],['氣管內管',0,'不是 CLS 的處置'],['聲門上呼吸道',0,'不是 CLS 的處置']]],
+        ['B 呼吸',[['減壓針',C.seal,why(C.seal,'有針刺減壓','沒有做針刺減壓')],['胸封貼片',C.seal,why(C.seal,'有貼胸封','沒有貼胸封')],['氧氣',0,'沒有給氧'],['胸管',0,'不是 CLS 的處置']]],
+        ['其他',[['戰傷藥包',med,why(med,'傷患有服藥',(C.avpu==='A'||C.avpu==='V')?'傷患拒絕服藥':'意識不清沒有給藥')],['護眼罩（左）',eye==='左',why(eye==='左','左眼有蓋眼罩','受傷的不是左眼')],['護眼罩（右）',eye==='右',why(eye==='右','右眼有蓋眼罩','受傷的不是右眼')],
+          ['骨折固定板（軟式護木）',!!anyFx,why(anyFx,'有固定骨折','沒有用護木固定')],['保暖措施',1,'有蓋保溫毯']]]],
+      opts:[{t:'傷票處置欄填寫正確',ok:1,r:'處置欄填寫正確',d:'card',exp:''},{t:'傷票處置欄有錯',ok:0,r:'處置欄有錯',d:'dim',exp:''}]});}
+  if(0){const q=B(30);if(!C.hasTQ){q.pt='T：只勾已做處置，沒做的不能勾。';q.opts=[
       {t:'勾止血帶＋時間及其他處置',ok:0,r:'沒綁止血帶，不能勾',d:'dim',exp:'這位傷患沒有綁止血帶，沒做的處置不能勾。'},bad(q).find(o=>/輸血/.test(o.t)),
       {t:'勾'+T.slice(0,3).join('、')+'等已做處置',ok:1,r:'處置欄填寫正確',d:'card',exp:'只勾已做的處置，沒做的不能勾。'}];}
     add(q);}
