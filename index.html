@@ -527,8 +527,9 @@ function showOptions(){
     b.innerHTML=`<span class="key">${'ABCDEFG'[pos]}</span><span></span>`;b.lastChild.textContent=o.t;
     b.onclick=()=>pick(k);optsEl.appendChild(b);});
   /* 無線電回報題（9-Line／C 結束回報）：題目與選項用打字機效果出現 */
-  if(focusOf(QS[qi])==='radio'&&!reduce)typewriter();
+  if(focusOf(QS[qi])==='radio'&&!reduce)typewriter();else optsReady();
 }
+function optsReady(){try{document.dispatchEvent(new Event('wolf:optsReady'));}catch(e){}}
 let twT=null;
 function typewriter(){clearTimeout(twT);const qEl=document.getElementById('q'),btns=[...optsEl.querySelectorAll('.opt')];
   const jobs=[[qEl,qEl.textContent]].concat(btns.map(b=>[b.lastChild,b.lastChild.textContent]));
@@ -537,7 +538,7 @@ function typewriter(){clearTimeout(twT);const qEl=document.getElementById('q'),b
   (function step(){if(qi!==myQi||picked!==null)return;const [el,txt]=jobs[j];
     if(j>0)btns[j-1].style.visibility='';
     el.textContent=txt.slice(0,++c)+(c<txt.length?'▌':'');
-    if(c>=txt.length){j++;c=0;if(j>=jobs.length){btns.forEach(b=>b.disabled=false);return;}twT=setTimeout(step,160);return;}
+    if(c>=txt.length){j++;c=0;if(j>=jobs.length){btns.forEach(b=>b.disabled=false);optsReady();return;}twT=setTimeout(step,160);return;}
     twT=setTimeout(step,38);})();
 }
 function pick(k){
@@ -719,6 +720,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
     wolfTrack('進題',{how:cause||'自動下一題',nth:inSession});cause='';lastOk=null;shownAt=Date.now();fbBox.hidden=true;};
   const _show=showOptions;
   showOptions=function(){_show.apply(this,arguments);shownAt=Date.now();};
+  document.addEventListener('wolf:optsReady',()=>{shownAt=Date.now();});
   const _pick=pick;
   pick=function(k){const first=picked===null;_pick.apply(this,arguments);if(!first)return;
     const Q=QS[qi],o=OPTS()[k];tries[Q.id]=(tries[Q.id]||0)+1;ls.set('wolf_tries',JSON.stringify(tries));lastOk=!!o.ok;
