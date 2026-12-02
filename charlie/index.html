@@ -50,13 +50,20 @@ canvas{display:block;image-rendering:pixelated;border-radius:6px;box-shadow:0 0 
 .xpbar{font-size:15px;margin:4px 0}
 .foot{font-size:11px;color:var(--quiet);margin-top:10px;line-height:1.5}
 .reset{background:none;border:0;color:var(--quiet);font:12px var(--font);text-decoration:underline;margin-top:6px;cursor:pointer}
+#stage{position:relative}
+#tut{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:min(92%,440px);background:rgba(20,23,15,.93);border:2px solid var(--accent);border-radius:10px;padding:8px 12px;font-size:15px;line-height:1.5;z-index:3;pointer-events:none}
+#tut .st{color:var(--accent);font-size:12px;font-weight:700}
+.btn.hint{animation:hint 1s ease-in-out infinite;border-color:var(--accent);opacity:1}
+@keyframes hint{50%{box-shadow:0 0 0 7px rgba(240,180,60,.55);transform:scale(1.06)}}
+.go.alt{background:transparent;color:var(--accent);border:1px solid var(--accent);margin-top:8px}
+@media (prefers-reduced-motion:reduce){.btn.hint{animation:none}}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 </style>
 </head><body>
 
 <div id="app">
   <div id="hud"><span>⏱ <b id="hTime">150</b></span><span class="hp" id="hHp">♥♥♥</span><span>救回 <b id="hSave">0</b></span><span>經驗 <b id="hXp">0</b></span></div>
-  <div id="stage"><canvas id="c"></canvas></div>
+  <div id="stage"><canvas id="c"></canvas><div id="tut" hidden></div></div>
   <div id="controls">
     <div id="joy"><div id="knob"></div></div>
     <div id="btns">
@@ -141,13 +148,19 @@ function makeCasualties(m,covers){
 }
 
 // ===== 開局 =====
-function newGame(){
-  const st=stats(), covers=makeMap();
+function tutMap(){
+  const covers=[{x:4,y:CCP_Y-8,w:52,h:7,t:'bag'},{x:94,y:CCP_Y-8,w:52,h:7,t:'bag'},
+    {x:W/2-14,y:540,w:28,h:7,t:'bag'},{x:14,y:478,w:26,h:9,t:'rock'},{x:104,y:470,w:28,h:7,t:'bag'},{x:50,y:410,w:26,h:7,t:'bag'}];
+  const mk=(x,y,type,limb)=>({x,y,y0:y,type,limb,conscious:type==='A'||type==='B',blood:100,tq:false,guided:false,known:true,state:'down',selfT:0,bonus:0,bubble:null,bubT:0,wrongTq:false,flick:0});
+  return{covers,cas:[mk(W/2+4,512,'A','arm'),mk(30,452,'C','leg')]};
+}
+function newGame(tut){
+  const st=stats(), tm=tut?tutMap():null, covers=tut?tm.covers:makeMap();
   BG=makeBG(covers);
-  G={t:0,time:TIME,state:'play',lineY:430,covers,cas:makeCasualties(SAVE.mission,covers),
+  G={tut:tut?0:-1,t:0,time:TIME,state:'play',lineY:tut?470:430,covers,cas:tut?tm.cas:makeCasualties(SAVE.mission,covers),
     p:{x:W/2,y:612,hp:st.hp,sup:false,drag:null,busy:null,inv:0,expo:0,walk:0,fx:0,fy:-1,flash:0},
     pops:[],tracers:[],xp:0,saved:0,lost:0,hits:0,toastT:0,toastMsg:'',tips:{},endT:0,cam:WH-VH};
-  updHud();
+  updHud();tutShow();
 }
 function tipOnce(k,msg){if(G.tips[k])return;G.tips[k]=1;toast(msg);}
 function toast(msg){G.toastMsg=msg;G.toastT=3.2;}
@@ -199,6 +212,45 @@ function act(kind){
     else tipOnce('drag','拖回最下方的傷患收集點就算救回');
   }
 }
+const TUT=[
+  {t:'用左下角的<b>搖桿</b>移動。走到閃爍的<b>黃圈</b>：沙包後方就是掩體。',btn:null},
+  {t:'紅色虛線是<b>火線</b>，會慢慢往我方逼近，紅色區域會中彈。在掩體後按<b>「壓制」</b>火力反擊，把火線推回去。',btn:'bSup'},
+  {t:'前方傷患還清醒。按<b>「喊話」</b>用三問三答引導他自救，你不用離開掩體。',btn:'bShout'},
+  {t:'左上方傷患<b>昏迷、大腿大出血</b>。走到他旁邊按<b>「止血帶」</b>（又高又緊）。',btn:'bTq'},
+  {t:'按<b>「拖曳」</b>，把他拉回最下方的<b>傷患收集點</b>（穿過沙包牆中間的缺口）。',btn:'bDrag'},
+];
+function tutShow(){
+  const el=$('tut');document.querySelectorAll('.btn.hint').forEach(b=>b.classList.remove('hint'));
+  if(!G||G.tut<0||G.tut>=TUT.length||G.state!=='play'){el.hidden=true;return;}
+  const s=TUT[G.tut];el.innerHTML=`<div class="st">教學 ${G.tut+1} / ${TUT.length}</div>${s.t}`;el.hidden=false;
+  if(s.btn)$(s.btn).classList.add('hint');
+}
+function tutTarget(){
+  if(G.tut===0){const c=G.covers[2];return{x:c.x+c.w/2,y:c.y+c.h+5};}
+  if(G.tut===2)return G.cas[0];
+  if(G.tut===3||(G.tut===4&&!G.p.drag))return G.cas[1];
+  if(G.tut===4)return{x:W/2,y:CCP_Y+14};
+  return null;
+}
+function tutStep(){
+  const p=G.p,st=stats(),A=G.cas[0],C=G.cas[1];let next=false;
+  if(G.tut===0&&coverOf(p)===G.covers[2]){next=true;G.lineY=p.y+22;}
+  else if(G.tut===1&&p.sup&&G.lineY<=Math.max(26,p.y-st.reach)+1){next=true;pop(p.x,p.y-14,'火線退了！','#7fc86a');}
+  else if(G.tut===2&&(A.state==='crawl'||A.state==='saved'))next=true;
+  else if(G.tut===3&&C.tq)next=true;
+  else if(G.tut===4&&C.state==='saved'){next=true;}
+  if(!next)return;
+  G.tut++;
+  if(G.tut>=TUT.length){G.state='end';tutShow();SAVE.tutDone=true;store();setTimeout(tutDone,900);return;}
+  tutShow();
+}
+function tutDone(){
+  $('card').innerHTML=`<h1>教學完成！</h1><div class="sub">記住敵火下照護的順序</div>
+  <ul><li>先尋找掩蔽，再火力反擊（壓制）。</li><li>清醒的傷患：喊話，引導自救。</li><li>四肢大出血：止血帶，又高又緊。</li><li>拖曳回傷患收集點才算救回。</li></ul>
+  <div class="tip">正式任務有時間限制，在火線區沒有掩護會中彈。救回傷患得經驗，可以升級技能。</div>
+  <button class="go" id="goBtn">開始第 ${SAVE.mission} 次任務</button><div class="foot">${FOOT}</div>`;
+  $('ov').hidden=false;$('goBtn').onclick=()=>{$('ov').hidden=true;newGame();};
+}
 function say(c,s,d){c.bubble=s;c.bubT=d||1.8;}
 
 function finishBusy(){
@@ -228,7 +280,7 @@ function input(){let x=joy.x,y=joy.y;
 
 function update(dt){
   if(G.state==='end')return;
-  G.t+=dt;G.time-=dt;const p=G.p,st=stats();
+  G.t+=dt;const T=G.tut>=0;if(!T)G.time-=dt;const p=G.p,st=stats();
   if(G.time<=0){G.time=0;endGame('time');return;}
   // 移動
   const iv=input();
@@ -246,7 +298,7 @@ function update(dt){
   if(p.drag){const c=p.drag;const tx=p.x-p.fx*7,ty=p.y-p.fy*7+2;c.x+=(tx-c.x)*Math.min(1,dt*10);c.y+=(ty-c.y)*Math.min(1,dt*10);
     if(p.y>CCP_Y+6){rescue(c);p.drag=null;}}
   // 火線：沒壓制就往我方逼近；壓制就往回退，最多退到「我方位置－壓制距離」
-  const creep=Math.min(12,4+0.6*(SAVE.mission-1)+G.t*0.02);
+  const creep=T?1.5:Math.min(12,4+0.6*(SAVE.mission-1)+G.t*0.02);
   if(p.sup){const lim=Math.max(26,p.y-st.reach);if(G.lineY>lim)G.lineY=Math.max(lim,G.lineY-st.push*dt);
     if(Math.random()<dt*9)G.tracers.push({x0:p.x,y0:p.y-6,x1:rnd(10,W-10),y1:rnd(4,24),t:0,d:.12,col:'#fff3b0'});}
   else G.lineY=Math.min(CCP_Y-4,G.lineY+creep*dt);
@@ -254,7 +306,7 @@ function update(dt){
   if(Math.random()<dt*(p.sup?1.2:4)){const ty=rnd(24,G.lineY);G.tracers.push({x0:rnd(10,W-10),y0:18,x1:rnd(4,W-4),y1:ty,t:0,d:.16,col:'#ff8a70'});}
   // 中彈判定
   p.inv=Math.max(0,p.inv-dt);p.flash=Math.max(0,p.flash-dt);
-  if(p.y<G.lineY&&p.inv<=0){
+  if(!T&&p.y<G.lineY&&p.inv<=0){
     tipOnce('zone','進入火線區！快找掩蔽');
     p.expo+=dt;const cov=!!coverOf(p);
     let rate=cov?(p.sup?0.03:0.07):0.45;if(p.busy&&p.busy.k==='tq')rate=cov?0.15:0.7;if(p.drag)rate*=1.3;
@@ -265,7 +317,7 @@ function update(dt){
     if(!alive(c))continue;
     c.bubT=Math.max(0,c.bubT-dt);
     if(!c.known&&dist(c,p)<40)c.known=true;
-    const bleed=c.limb?(c.tq?0:2.4):1.1;c.blood-=bleed*dt;
+    const bleed=c.limb?(c.tq?0:2.4):1.1;c.blood-=bleed*dt*(T?0.2:1);if(T)c.blood=Math.max(30,c.blood);
     if(c.blood<=0){c.blood=0;c.state='dead';G.lost++;if(p.drag===c)p.drag=null;if(p.busy&&p.busy.c===c)p.busy=null;pop(c.x,c.y-8,'傷患陣亡','#bbb');updHud();continue;}
     if(c.state==='self'){c.selfT-=dt;if(c.selfT<=0){c.tq=true;c.bonus+=10;
       if(c.limb==='arm'){c.state='crawl';say(c,'我自己爬回去！',2);pop(c.x,c.y-12,'引導自救成功','#7fc86a');}
@@ -273,7 +325,8 @@ function update(dt){
     if(c.state==='crawl'){c.y+=7*dt;c.x+=(W/2-c.x)*dt*0.15;if(c.y>CCP_Y+6)rescue(c);}
     if(c.state==='down'&&c.conscious&&!c.guided&&c.bubT<=0&&Math.random()<dt*0.25)say(c,'醫護兵！我中彈了！',1.6);
   }
-  if(G.cas.every(c=>!alive(c))){G.endT+=dt;if(G.endT>1)endGame('all');}
+  if(T)tutStep();
+  else if(G.cas.every(c=>!alive(c))){G.endT+=dt;if(G.endT>1)endGame('all');}
   // 特效
   for(const t of G.tracers)t.t+=dt;G.tracers=G.tracers.filter(t=>t.t<t.d);
   for(const o of G.pops)o.t+=dt;G.pops=G.pops.filter(o=>o.t<1.4);
@@ -282,6 +335,7 @@ function update(dt){
 }
 function rescue(c){
   c.state='saved';G.saved++;
+  if(G.tut>=0){pop(c.x,c.y-10,'救回！','#f0b43c');updHud();return;}
   const xp=8+Math.max(0,Math.round((CCP_Y-c.y0)/30))+c.bonus;G.xp+=xp;
   pop(c.x,c.y-10,'救回！＋'+xp+' 經驗','#f0b43c');updHud();
 }
@@ -338,6 +392,8 @@ function render(){
     drawSoldier(p.x,p.y,{body:'#6f8045',helm:'#33401f',helm2:'#f0b43c',moving:joy.m>0.15||input().m>0.15,walk:p.walk,gun:p.sup});
     if(p.sup&&Math.random()<.5){R(p.x+1,p.y-10,3,3,'#fff3b0');}
   }
+  if(G.tut>=0&&G.state==='play'){const tg=tutTarget();if(tg){const r=7+Math.sin(G.t*6)*2;ctx.strokeStyle='#ffd24a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(tg.x,tg.y-G.cam,r,0,Math.PI*2);ctx.stroke();
+    if(tg.y<G.cam+6||tg.y>G.cam+VH-6){ctx.fillStyle='#ffd24a';const yy=tg.y<G.cam+6?8:VH-8;ctx.fillRect(tg.x-1,yy-3,3,6);}}}
   // 曳光
   for(const t of G.tracers){const a=t.t/t.d;const x=t.x0+(t.x1-t.x0)*a,y=t.y0+(t.y1-t.y0)*a;R(x,y,1,3,t.col);}
   // 文字
@@ -375,6 +431,7 @@ function updButtons(){
   $('bTq').className='btn'+(near&&near.limb&&!near.tq?' ready':near?'':' off');
   $('bDrag').className='btn'+(p.drag?' on':near?' ready':' off');
   $('bDrag').firstChild.nodeValue=p.drag?'放下':'拖曳';
+  if(G.tut>=0&&G.tut<TUT.length&&G.state==='play'&&TUT[G.tut].btn)$(TUT[G.tut].btn).classList.add('hint');
   $('bSup').firstChild.nodeValue=p.sup?'停止':'壓制';
 }
 function updHud(){
@@ -401,11 +458,12 @@ function showBrief(){
   <li><b>拖曳</b>：把傷患拉回最下方的傷患收集點。</li></ul>
   <div class="tip">CUF 第一步：先尋找掩蔽，再火力反擊。站在火線區裡沒有掩護，很容易中彈。</div>
   <p style="font-size:12.5px;color:var(--quiet)">電腦：方向鍵／WASD 移動，空白鍵壓制，1 喊話、2 止血帶、3 拖曳。</p>
-  <button class="go" id="goBtn">出任務</button><div class="foot">${FOOT}</div>`;
-  $('ov').hidden=false;$('goBtn').onclick=()=>{$('ov').hidden=true;newGame();};
+  <button class="go" id="goBtn">${SAVE.tutDone?'出任務':'開始教學'}</button>${SAVE.tutDone?'<button class="go alt" id="tutBtn">再看一次教學</button>':''}<div class="foot">${FOOT}</div>`;
+  $('ov').hidden=false;$('goBtn').onclick=()=>{$('ov').hidden=true;newGame(!SAVE.tutDone);};
+  if($('tutBtn'))$('tutBtn').onclick=()=>{$('ov').hidden=true;newGame(true);};
 }
 function endGame(why){
-  if(G.state==='end')return;G.state='end';
+  if(G.state==='end'||G.tut>=0)return;G.state='end';
   const total=G.cas.length,saved=G.saved,ratio=saved/total;
   const stars=why==='down'?Math.min(1,saved>0?1:0):ratio>=.8?3:ratio>=.5?2:saved>0?1:0;
   SAVE.xp+=G.xp;SAVE.best=Math.max(SAVE.best,saved);SAVE.mission++;store();
@@ -427,11 +485,11 @@ function showShop(){
   <div class="tip">${r.lesson}</div>
   <div class="xpbar">可用經驗：<b style="color:var(--accent)">${SAVE.xp}</b></div>
   <div class="shop">${rows}</div>
-  <button class="go" id="goBtn">再出任務</button>
+  <button class="go" id="goBtn">再出任務</button><button class="go alt" id="tutBtn">再看一次教學</button>
   <button class="reset" id="rstBtn">重設進度</button><div class="foot">${FOOT}</div>`;
   $('ov').hidden=false;
   $('card').querySelectorAll('.sk button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;const c=cost(k);if(SAVE.xp>=c){SAVE.xp-=c;SAVE.lv[k]++;store();showShop();}});
-  $('goBtn').onclick=()=>{$('ov').hidden=true;newGame();};
+  $('goBtn').onclick=()=>{$('ov').hidden=true;newGame();};$('tutBtn').onclick=()=>{$('ov').hidden=true;newGame(true);};
   const rb=$('rstBtn');rb.onclick=()=>{if(rb.dataset.sure){SAVE={xp:0,mission:1,best:0,lv:{spd:0,drag:0,sup:0,tq:0,arm:0}};store();showBrief();}else{rb.dataset.sure=1;rb.textContent='再按一次確認重設（經驗與升級會清空）';}};
 }
 
