@@ -35,12 +35,12 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .q{font-weight:700;margin:0}
 .sit{margin:0;color:var(--muted)}
 .opts{display:flex;flex-direction:column;gap:10px}
-.opt{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:2px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg);line-height:1.5}
-.opt:hover:not([disabled]){border-color:var(--accent)}
+.opt,.mopt{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border:2px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg);line-height:1.5}
+.opt:hover:not([disabled]),.mopt:hover:not([disabled]){border-color:var(--accent)}
 .opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.opt[disabled]{cursor:default;opacity:.55}
-.opt.right{border-color:var(--ok);background:var(--ok-bg);opacity:1}
-.opt.wrong{border-color:var(--bad);background:var(--bad-bg);opacity:1}
+.opt[disabled],.mopt[disabled]{cursor:default;opacity:.55}
+.opt.right,.mopt.right{border-color:var(--ok);background:var(--ok-bg);opacity:1}
+.opt.wrong,.mopt.wrong{border-color:var(--bad);background:var(--bad-bg);opacity:1}
 .key{font-family:var(--f-pixel);font-weight:700;color:var(--muted);min-width:1.2em}
 .fb{border-left:4px solid var(--ok);padding:10px 14px;background:var(--ok-bg);border-radius:0 8px 8px 0}
 .fb.bad{border-color:var(--bad);background:var(--bad-bg)}
@@ -55,6 +55,7 @@ footer{font-size:.82rem;color:var(--muted)}
 .bubble[hidden]{display:none}
 .row{display:flex;gap:10px;margin-top:10px}
 .sweep{display:flex;flex-direction:column;gap:8px;align-items:center}.sweep-svg{width:min(260px,70vw);height:auto;touch-action:manipulation}.sweep .btn{max-width:320px}
+.multi{display:flex;flex-direction:column;gap:8px}.mopt.on{border-color:var(--accent)}
 .pickcase{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pickcase select,.pickcase button{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
 .btn.sec{background:transparent;color:var(--fg);border:2px solid var(--line)}
 </style>
@@ -62,13 +63,14 @@ footer{font-size:.82rem;color:var(--muted)}
 <div class="wrap">
   <header>
     <span class="tag" id="prog"></span>
-    <h1><span id="title"></span><span class="draft">試做版 v4 分支</span></h1>
+    <h1><span id="title"></span><span class="draft">美術版</span></h1>
   </header>
   <div class="pickcase" id="pickcase">教官檢查：
     <select id="pcSite"><option value="">大出血隨機</option><option value="JL">交界＋四肢</option><option value="LL">雙四肢</option><option value="neck">頸部</option><option value="pit">腋下</option><option value="groin">鼠蹊</option><option value="armL">左前臂</option><option value="armR">右前臂</option><option value="legL">左小腿</option><option value="legR">右小腿</option></select>
     <select id="pcWound"><option value="">軀幹隨機</option><option value="hole">彈孔</option><option value="frag">破片傷</option><option value="abr">擦傷</option><option value="stab">穿刺傷</option><option value="tear">撕裂傷</option><option value="bruise">瘀傷</option><option value="burn">燒燙傷</option></select>
     <select id="pcPelvis"><option value="">骨盆隨機</option><option value="ok">穩固</option><option value="bad">不穩</option></select>
-    <button type="button" id="pcGo">換傷患重來</button></div>
+    <button type="button" id="pcGo">換傷患重來</button>
+    <select id="pcJump" aria-label="跳到題目"></select></div>
   <div class="stage">
     <canvas id="cv" width="320" height="180" aria-label="像素動畫情境"></canvas>
     <div class="banner" id="banner"></div>
@@ -266,7 +268,7 @@ const wolfFlip=s=>s.replace(/[左右]/g,x=>x==='左'?'右':'左');
 /* 掃血點選題（Q.ui='sweep'）：引擎的 showOptions 開頭呼叫 wolfCustomUI(Q,optsEl)，回傳 true 就不畫選項 */
 const WOLF_SWEEP={need:['neck','pitR','pitL','groinR','groinL','uaR','uaL','faR','faL','thR','thL','caR','caL'],
   name:{head:'頭部',neck:'頸部',chest:'胸部',abd:'腹部',pelvis:'骨盆',pitR:'右腋下',pitL:'左腋下',groinR:'右鼠蹊',groinL:'左鼠蹊',uaR:'右上臂',uaL:'左上臂',faR:'右前臂',faL:'左前臂',thR:'右大腿',thL:'左大腿',caR:'右小腿',caL:'左小腿'}};
-function wolfCustomUI(Q,el){if(Q.ui!=='sweep')return false;
+function wolfCustomUI(Q,el){if(Q.ui==='multi')return wolfMultiUI(Q,el);if(Q.ui!=='sweep')return false;
   const S=[['head','circle',50,12,9],['neck','rect',45,21,10,7],['chest','rect',35,28,30,20],['abd','rect',37,48,26,14],['pelvis','rect',36,62,28,10],
     ['pitR','circle',33,31,4.5],['pitL','circle',67,31,4.5],['groinR','circle',41,73,4.5],['groinL','circle',59,73,4.5],
     ['uaR','rect',22,28,10,22],['uaL','rect',68,28,10,22],['faR','rect',18,51,10,22],['faL','rect',72,51,10,22],
@@ -424,12 +426,27 @@ function wolfBuildQS(C){
     b[0].r=C.seal?'胸封移位了，沒發現！':dm[0]+'鬆了，沒發現！';b[1].r=dm[0]+'鬆了，沒發現！';add(q);}
   /* #15、16 張力性氣胸（有貼胸封才出） */
   if(C.seal){const s=C.torso.find(t=>t.seal).side,o2=s==='左'?'右':'左';
-    for(const n of [15,16]){const q=B(n);q.sit=q.sit.replace('左胸沒有起伏，只有右胸有',s+'胸沒有起伏，只有'+o2+'胸有');add(q);}}
+    const st=C.torso.find(t=>t.seal),sn=st.name,on=wolfFlip(sn);
+    {const q=B(15);q.sit=q.sit.replace('左胸沒有起伏，只有右胸有',s+'胸沒有起伏，只有'+o2+'胸有');q.pt='沒有起伏的那一側才是異常：有胸封先揭開'+sn+'的胸封排氣。';q.opts=[
+      {t:'揭開'+sn+'的胸封排氣',ok:1,r:'揭開胸封，讓空氣排出',exp:'沒有起伏的'+s+'胸才是異常；已貼胸封要先揭開讓空氣排出。'},
+      {t:'揭開'+on+'的胸封排氣',ok:0,r:'揭錯邊了！',d:'dim',exp:'有起伏的那側是正常的；沒有起伏的'+s+'胸才是異常。'},
+      {t:s+'胸直接針刺減壓',ok:0,r:'要先揭開胸封排氣',d:'dim',exp:'已貼胸封要先揭開排氣，仍無改善才針刺減壓。'}];add(q);}
+    {const q=B(16);q.pt='排氣無效：在沒有起伏的那一側針刺減壓。';q.opts=[
+      {t:s+'胸針刺減壓',ok:1,r:'針刺減壓，呼吸改善',bb:'呼……呼……',exp:'排氣後仍未改善，在沒有起伏的'+s+'胸針刺減壓。'},
+      {t:o2+'胸針刺減壓',ok:0,r:'打錯邊了！',d:'dim',exp:'有起伏的那側是正常的，要打在沒有起伏的'+s+'胸。'},
+      {t:'再貼一片胸封',ok:0,r:'還是沒改善，越來越喘',d:'dim',exp:'再貼一片無法解除張力性氣胸。'}];add(q);}
+    add({no:16.1,phase:TFC,title:'針刺減壓位置',sit:'準備在'+s+'胸針刺減壓。',q:'針要打在哪裡？',pt:'針刺減壓位置：鎖骨中線第二肋間，或腋前線第五肋間。',opts:[
+      {t:'鎖骨中線第二肋間或腋前線第五肋間',ok:1,r:'位置正確',exp:'鎖骨中線第二肋間（第三肋骨上緣），或腋前線第五肋間（第六肋骨上緣），擇一即可。'},
+      {t:'腋前線第二肋間或鎖骨中線第五肋間',ok:0,r:'位置錯了！',d:'dim',exp:'線和肋間對調了：鎖骨中線配第二肋間，腋前線配第五肋間。'},
+      {t:'鎖骨中線第五肋間或腋中線第二肋間',ok:0,r:'位置錯了！',d:'dim',exp:'鎖骨中線是第二肋間，腋前線是第五肋間。'}]});}
   else add({no:15,phase:TFC,title:'呼吸起伏',sit:'評估呼吸起伏，兩側胸部起伏一致。',q:'接下來？',pt:'起伏一致 → 評估呼吸次數。',opts:[
       {t:'評估呼吸次數',ok:1,r:'數呼吸次數',exp:'兩側起伏一致，接著評估呼吸次數。'},
       {t:'針刺減壓',ok:0,r:'沒有張力性氣胸徵象',d:'dim',exp:'起伏一致，沒有張力性氣胸徵象，不能針刺減壓。'},
       {t:'補貼一片胸封',ok:0,r:'沒有需要胸封的傷口',d:'dim',exp:'沒有胸背開放性傷口，不需要胸封。'}]});
-  add(B(17));add(B(18));add(B(19.1));add(B(19.2));add(B(19.3));
+  add({no:17,phase:TFC,title:'C 循環',ui:'multi',sit:'開始評估 C 循環。',q:'C 循環要做哪些事？（複選，選完按確認）',pt:'C 循環五件事：評估意識、摸橈動脈及頸動脈、評估脈搏次數、評估膚色、評估體溫。',
+    choices:[['評估意識',1],['摸橈動脈、頸動脈',1],['評估脈搏次數',1],['評估膚色',1],['評估體溫',1],['檢查眼睛外傷',0,'那是 H'],['評估呼吸次數',0,'那是 R'],['檢查四肢外傷',0,'那是 WS']],
+    opts:[{t:'五件事都選對了',ok:1,r:'C 循環評估完成',exp:''},{t:'選得不完全對',ok:0,r:'C 循環漏了或多了',d:'dim',exp:''}]});
+  add(B(18));add(B(19.1));add(B(19.2));add(B(19.3));
   /* C 結束 MIST */
   const M=C.mech.join('、');
   {const q=B(19.4);q.opts=[{t:'M：'+M,ok:1,r:'M：受傷機轉',exp:'9-Line 報完，接著依 MIST 先報 M 受傷機轉。'},
@@ -446,7 +463,14 @@ function wolfBuildQS(C){
       {t:'T：'+T.slice(0,3).join('、')+'，確定休克',ok:0,r:'要說「疑似休克」',exp:'沒有設備能確定，一定要說「疑似休克」。'},
       {t:'T：'+T.join('、')+'，'+note,ok:1,r:'T：已做處置＋備註',exp:'T 回報已做處置；'+note+'寫在傷票備註一起回報。',s:'T：……'},
       {t:'T：'+T.slice(0,3).join('、')+'、保溫毯',ok:0,r:'保溫毯還沒做',exp:'保溫毯在 H 才做，沒做的處置不能報。'}];add(q);}
-  add(B(21));add(B(22));add(B(23));
+  add(B(21));
+  {const es=wolfPk(['左','右']),E=wolfPk([['異常腫脹','用紗布繃帶加壓包紮','加壓會擠壓眼球，可能失明。'],['有撕裂傷','紗布蓋住後綁彈繃加壓','加壓會讓眼球內容物流出。'],['插著一小塊破片','先把破片拔出來','異物不可拔，直接用硬質眼罩罩住。'],['眼球從眼眶突出','把眼球輕輕推回去','不可推回眼球，用硬質眼罩罩住、不加壓。'],['眼睛四周和眼球內出血','用紗布壓住止血','加壓會擠壓眼球，可能失明。']]);
+    C.eye={side:es,label:es+'眼'+E[0]};
+    add({no:22,phase:TFC,title:'H 頭部',sit:'頭部檢查，發現傷患'+es+'眼'+E[0]+'。',q:'這時你該怎麼做？',pt:'眼部外傷：只在傷眼蓋硬質眼罩、不加壓，用紙膠固定；沒有眼罩可用戰術眼鏡。',opts:[
+      {t:'傷眼蓋硬質眼罩，紙膠固定',ok:1,r:'硬質眼罩固定好',d:'eye',exp:'硬質眼罩不會壓到眼球，用紙膠固定才不會掉。'},
+      {t:E[1],ok:0,r:'傷到眼球了！',d:'dim',exp:E[2]},
+      {t:'兩眼都蓋上硬質眼罩',ok:0,r:'變成看不見的擔架傷患',d:'dim',exp:'只有一眼受傷就只蓋傷眼，兩眼都蓋會讓能走的傷患變擔架傷患。'}]});}
+  add(B(23));
   /* WS：四肢傷 */
   const burns=C.torso.filter(t=>t.type==='burn');
   if(burns.length)add({no:23.5,phase:TFC,title:'W 燒燙傷',sit:'回頭處理'+burns.map(t=>t.name).join('、')+'的燒燙傷。',q:'你要怎麼處置？',pt:'燒燙傷：乾燥無菌敷料覆蓋，不弄破水泡。',opts:[
@@ -454,7 +478,7 @@ function wolfBuildQS(C){
       {t:'弄破水泡再包紮',ok:0,r:'傷口更容易感染！',d:'dim',exp:'水泡是保護層，弄破容易感染。'},
       {t:'塗牙膏或藥膏',ok:0,r:'這不是正確處置！',d:'dim',exp:'不可塗牙膏、藥膏，用乾燥無菌敷料覆蓋即可。'}]});
   L.concat(C.extra?[C.extra]:[]).forEach((l,i)=>{const no=+(24+i/10).toFixed(1);
-    if(l.type==='open'){const q=B(24);q.no=no;q.sit='檢查四肢傷口，'+l.name+(C.hasTQ&&l!==C.extra?'暴露後確認是':'發現')+'開放性骨折。';add(q);}
+    if(l.type==='open'){const q=B(24);q.no=no;bad(q).forEach(o=>{if(/紙膠/.test(o.t))o.t='用一般紗布及紙膠固定突出骨頭，避免二次傷害';else o.t='用軟式護木及三角巾實施骨折固定';});q.sit='檢查四肢傷口，'+l.name+(C.hasTQ&&l!==C.extra?'暴露後確認是':'發現')+'開放性骨折。';add(q);}
     else if(l.type==='amp')add({no,phase:TFC,title:'WS 斷肢',sit:'檢查四肢，'+l.name+'斷肢，止血帶有效。',q:'斷肢殘端怎麼處理？',pt:'斷肢：止血帶不動，紗布覆蓋殘端包紮。',opts:[
       {t:'紗布覆蓋殘端包紮',ok:1,r:'殘端覆蓋好',d:'bandage',exp:'止血帶不動，用紗布覆蓋殘端包紮，避免汙染。'},
       {t:'鬆開止血帶清洗殘端',ok:0,r:'一鬆開又大量出血！',d:'bleed dim',exp:'止血帶不可放鬆，殘端直接覆蓋包紮。'},
@@ -479,8 +503,22 @@ function wolfBuildQS(C){
       {t:'勾止血帶＋時間及其他處置',ok:0,r:'沒綁止血帶，不能勾',d:'dim',exp:'這位傷患沒有綁止血帶，沒做的處置不能勾。'},bad(q).find(o=>/輸血/.test(o.t)),
       {t:'勾'+T.slice(0,3).join('、')+'等已做處置',ok:1,r:'處置欄填寫正確',d:'card',exp:'只勾已做的處置，沒做的不能勾。'}];}
     add(q);}
-  for(const n of [31,32])add(B(n));
+  add(B(31));
+  {const q=B(32);ok(q).t='先自我介紹，再依 MIST 搭配傷票交接';ok(q).exp='先自我介紹讓對方知道你是誰，再依 MIST（機轉、傷情、生命徵象、已做處置）搭配傷票交接。';add(q);}
+  {const q=out.find(x=>x.no===25);if(q){q.pt='傷票跟著傷患走：用紙膠黏在傷患身上，或壓在傷患頭後方，避免被風吹走。';ok(q).exp='傷票放在傷患身上；直接放在保溫毯上會飛走，可以用紙膠黏住，或壓在傷患頭後方。';}}
+  const QW={'你該？':'這時你該怎麼做？','你會？':'這時你會怎麼做？','接下來？':'接下來要做什麼？','你要？':'這時你要做什麼？','你決定？':'這時你決定怎麼做？'};
+  out.forEach(q=>{if(QW[q.q])q.q=QW[q.q];});
   return out;}
+function wolfMultiUI(Q,el){el.innerHTML='';const sel=new Set(),box=document.createElement('div');box.className='multi';
+  const btns=Q.choices.map((c,i)=>{const b=document.createElement('button');b.type='button';b.className='mopt';b.innerHTML='<span class="key">☐</span><span></span>';b.lastChild.textContent=c[0];
+    b.onclick=()=>{sel.has(i)?sel.delete(i):sel.add(i);b.firstChild.textContent=sel.has(i)?'☑':'☐';b.classList.toggle('on',sel.has(i));};box.appendChild(b);return b;});
+  const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='確認';
+  go.onclick=()=>{const miss=Q.choices.filter((c,i)=>c[1]&&!sel.has(i)),wrong=Q.choices.filter((c,i)=>!c[1]&&sel.has(i));
+    btns.forEach((b,i)=>{b.disabled=true;if(Q.choices[i][1])b.classList.add('right');else if(sel.has(i))b.classList.add('wrong');});go.disabled=true;
+    const pass=Q.opts.find(o=>o.ok),fail=Q.opts.find(o=>!o.ok);pass.exp=Q.pt;
+    fail.exp=(miss.length?'漏選：'+miss.map(c=>c[0]).join('、')+'。':'')+(wrong.length?'多選：'+wrong.map(c=>c[0]+(c[2]?'（'+c[2]+'）':'')).join('、')+'。':'');
+    pick(Q.opts.indexOf(miss.length||wrong.length?fail:pass));};
+  box.appendChild(go);el.appendChild(box);const ph=document.createElement('span');ph.hidden=true;el.appendChild(ph);return true;}
 function wolfNewCase(f){WOLF_CASE=wolfMakeCase(f);const a=wolfBuildQS(WOLF_CASE);QS.length=0;a.forEach(q=>QS.push(q));
   if(typeof wolfPrepQS==='function')wolfPrepQS();return WOLF_CASE;}
 wolfNewCase(wolfCaseFromURL());
@@ -516,7 +554,7 @@ const bushX=630;
 const P={head:[74,83],eye:[86,72],nose:[79,83],mouth:[84,93],neck:[99,85],pit:[121,61],chest:[144,71],pelvis:[184,88],
   wrist:[189,115],tq:[204,108],shin:[234,108],body:[160,88],whole:[160,88],radio:[160,110],card:[160,80],cardBig:[210,95],cardGive:[210,95]};
 const FOCUS={6:'tq',6.5:'whole',6.6:'amp',6.7:'open',6.8:'open',7:'pit',8:'pit',9:'mouth',10:'head',11:'chest',11.1:'t1',12:'pelvis',12.1:'pelvis',12.2:'whole',12.3:'whole',12.4:'whole',
-  13:'pit',14:'whole',15:'chest',16:'chest',17:'wrist',18:'wrist',19:'radio',20:'radio',21:'body',22:'eye',23:'card',23.5:'burn',24:'lw0',24.1:'lw1',24.2:'lw2',25:'card',26:'whole',27:'radio',
+  13:'pit',14:'whole',15:'chest',16:'chest',16.1:'chest',17:'wrist',18:'wrist',19:'radio',20:'radio',21:'body',22:'eye',23:'card',23.5:'burn',24:'lw0',24.1:'lw1',24.2:'lw2',25:'card',26:'whole',27:'radio',
   28:'cardBig',29:'cardBig',30:'cardBig',31:'cardBig',32:'cardGive'};
 function focusOf(Q){if(/回報|9-Line|MIST|Line/.test(Q.title+Q.q+Q.sit)&&!/傷票/.test(Q.title))return 'radio';
   const k=FOCUS[Q.no]||'body';return P[k]?k:'body';}
@@ -538,7 +576,7 @@ function wolfCasePts(){const C=CASE();if(!C)return;
   CP={tqs,ex,pack,torso,front,seal:C.seal,junc:!!C.J,armL:tqs.concat(ex?[ex]:[]).some(l=>l.key==='armL'),tq:tqs[0]?tqs[0].hi:(pack||[160,88]),chest};
   const lw=tqs.concat(ex?[ex]:[]).map(l=>l.w),amp=tqs.find(l=>l.type==='amp'),open=tqs.find(l=>l.type==='open'),burn=front.find(t=>t.type==='burn');
   P.tq=CP.tq;P.pit=pack||CP.tq;P.chest=front[0]?front[0].pt:chest;P.t1=front[1]?front[1].pt:null;P.amp=amp?amp.hi:null;P.open=open?open.w:null;P.burn=burn?burn.pt:null;
-  P.lw0=lw[0]||null;P.lw1=lw[1]||null;P.lw2=lw[2]||null;P.shin=lw[0]||P.shin;
+  P.eye=C.eye&&C.eye.side==='右'?[86,92]:[86,72];P.lw0=lw[0]||null;P.lw1=lw[1]||null;P.lw2=lw[2]||null;P.shin=lw[0]||P.shin;
   for(const k of ['t1','amp','open','burn','lw0','lw1','lw2'])if(!P[k])delete P[k];}
 CASE_READY=true;wolfCasePts();
 /* 答對時加上的處置；tx＝處置目前這題的目標（軀幹傷、燒燙傷、四肢傷） */
@@ -608,7 +646,7 @@ function casualty(d,sh){
     if(d.needle&&CP.seal){R('#e8e8e8',ch[0]-14,ch[1]-19,2,10);R('#4fa0e0',ch[0]-14,ch[1]-21,2,3);}
     if(d.npa)R('#f4c542',76,86,4,3);
   }
-  if(d.eyeS){const ex=d.blanket?94:80,ey=d.blanket?64:65;R('#1a1a1a',ex,ey,14,13);R('#9aa3ad',ex+1,ey+1,12,11);R('#c2cad3',ex+3,ey+3,4,3);}
+  if(d.eyeS){const rt=CASE()&&CASE().eye&&CASE().eye.side==='右',ex=d.blanket?94:80,ey=(d.blanket?64:65)+(rt?20:0);R('#1a1a1a',ex,ey,14,13);R('#9aa3ad',ex+1,ey+1,12,11);R('#c2cad3',ex+3,ey+3,4,3);}
   if(d.card){R('#1a1a1a',151,73,18,14);R('#ffffff',152,74,16,12);R('#c62828',152,74,16,3);R('#333',155,79,9,1);R('#333',155,82,7,1);}
   if(d.backhole){R('#6e0f0f',150,130,8,3);}
   g.restore();
@@ -694,8 +732,9 @@ function reset(){
   document.getElementById('phase').textContent=Q.phase;
   clearInterval(cdT);const rp=WOLF_RUN.list.indexOf(qi);document.getElementById('prog').textContent='野狼 · '+WOLF_RUN.level+' · 第 '+(rp>=0?rp+1:'—')+'/'+WOLF_RUN.list.length+' 題（題庫 #'+Q.no+'）';
   optsEl.innerHTML='';fbEl.innerHTML='';picked=null;if(window.lvlSel)lvlSel.value=qi;
+  showOptions();   /* 動畫和選項同時出現：開場動畫中就能作答 */
 }
-function toWait(){mode='wait';showOptions();}
+function toWait(){mode='wait';if(picked===null&&!optsEl.children.length)showOptions();}
 function update(dt){
   if(!/^(intro|wait|done|tac)/.test(mode))dt*=1.2;
   t+=dt;dtG=dt;const Q=QS[qi];
