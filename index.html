@@ -56,6 +56,7 @@ footer{font-size:.82rem;color:var(--muted)}
 .row{display:flex;gap:10px;margin-top:10px}
 .sweep{display:flex;flex-direction:column;gap:8px;align-items:center}.sweep-svg{width:min(260px,70vw);height:auto;touch-action:manipulation}.sweep .btn{max-width:320px}
 .ticket{border:2px solid #1d221c;border-radius:4px;background:#fbfaf3;color:#1d221c;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}.tk-h{font-weight:900;text-align:center;border-bottom:2px solid #1d221c;padding-bottom:4px}.tk-s{font-size:12px;color:#555}.tk-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border-bottom:1px solid #bbb;padding:4px 0}.tk-l{font-weight:700;min-width:5em}.tk-c{all:unset;cursor:pointer;display:inline-flex;gap:3px;align-items:center;padding:2px 4px;border-radius:4px}.tk-c.on{background:#e8e2c0}.tk-c.right{outline:2px solid #2f7a3a}.tk-c.wrong{outline:2px solid #b3261e;background:#fbe9e7}.tk-b{font-size:16px}
+.rec{font-size:13px;background:#fff8d6;color:#3a3000;border:1px dashed #b39b2e;border-radius:6px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:2px 12px}.body-svg{width:100%;max-width:420px;height:auto;align-self:center}.tk-in{font:inherit;padding:2px 6px;border:1px solid #999;border-radius:4px;background:#fff;color:#111}
 .multi{display:flex;flex-direction:column;gap:8px}.mopt.on{border-color:var(--accent)}
 .pickcase{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pickcase select,.pickcase button{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
 .btn.sec{background:transparent;color:var(--fg);border:2px solid var(--line)}
@@ -282,7 +283,56 @@ function wolfTicketUI(Q,el){el.innerHTML='';const sel=new Set(),box=document.cre
     fail.exp=(miss.length?'漏勾：'+miss.map(x=>x.c[0]+(x.c[2]?'（'+x.c[2]+'）':'')).join('、')+'。':'')+(wrong.length?'多勾：'+wrong.map(x=>x.c[0]+(x.c[2]?'（'+x.c[2]+'）':'')).join('、')+'。':'');
     pick(Q.opts.indexOf(miss.length||wrong.length?fail:pass));};
   box.appendChild(go);el.appendChild(box);const ph=document.createElement('span');ph.hidden=true;el.appendChild(ph);return true;}
-function wolfCustomUI(Q,el){if(Q.ui==='multi')return wolfMultiUI(Q,el);if(Q.ui==='ticket')return wolfTicketUI(Q,el);if(Q.ui!=='sweep')return false;
+/* ===== 傷票作答（DD1380）：量測紀錄卡、正面人形圖、生命徵象欄 ===== */
+function wolfRecUpdate(Q){let el=document.getElementById('wolfRec');const C=WOLF_CASE;
+  if(!el){el=document.createElement('div');el.id='wolfRec';el.className='rec';const cd=document.getElementById('card');if(!cd)return;cd.parentNode.insertBefore(el,cd);}
+  const v=Q&&Q.rec&&C.vit?C.vit[Q.rec]:null;if(!v){el.hidden=true;return;}
+  el.hidden=false;el.innerHTML='<b>📋 量測紀錄</b>'+Object.keys(v).filter(k=>v[k]!=='').map(k=>'<span>'+k+'：'+v[k]+'</span>').join('');}
+function wolfDone(Q,el,okAll,passExp,failExp){const pass=Q.opts.find(o=>o.ok),fail=Q.opts.find(o=>!o.ok);pass.exp=passExp;fail.exp=failExp;pick(Q.opts.indexOf(okAll?pass:fail));}
+function wolfBodyUI(Q,el){el.innerHTML='';const C=WOLF_CASE,mark={},box=document.createElement('div');box.className='ticket';
+  box.innerHTML='<div class="tk-h">TCCC 戰鬥傷患照護紀錄卡（DD1380）・創傷部位</div><div class="tk-s">'+(Q.mode==='x'?'點傷患受傷的部位，畫上 X（再點一次取消）。':'點受傷的部位，再選是什麼傷（選「清除」取消）。')+'左圖正面、右圖背面；正面圖的左邊是傷患的右邊。</div>';
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 200 132');svg.setAttribute('class','body-svg');
+  const R=[['neck','r',45,21,10,7],['chestR','r',35,28,15,20],['chestL','r',50,28,15,20],['abd','r',37,48,26,14],['pitR','c',33,31,4.5],['pitL','c',67,31,4.5],['groinR','c',41,66,4.5],['groinL','c',59,66,4.5],
+    ['uaR','r',22,28,10,22],['uaL','r',68,28,10,22],['faR','r',18,51,10,22],['faL','r',72,51,10,22],['thR','r',37,72,12,26],['thL','r',51,72,12,26],['caR','r',37,99,12,26],['caL','r',51,99,12,26],
+    ['backL','r',135,28,15,34],['backR','r',150,28,15,34]];
+  const deco=[['c',50,12,9],['c',150,12,9],['r',145,21,10,7],['r',122,28,10,22],['r',168,28,10,22],['r',118,51,10,22],['r',172,51,10,22],['r',137,62,26,10],['r',137,72,12,53],['r',151,72,12,53]];
+  const shape=(t,a)=>{const n=document.createElementNS(ns,t==='c'?'circle':'rect');if(t==='c'){n.setAttribute('cx',a[0]);n.setAttribute('cy',a[1]);n.setAttribute('r',a[2]);}else{n.setAttribute('x',a[0]);n.setAttribute('y',a[1]);n.setAttribute('width',a[2]);n.setAttribute('height',a[3]);n.setAttribute('rx',2);}
+    n.setAttribute('stroke','#3a4330');n.setAttribute('stroke-width','.6');return n;};
+  deco.forEach(d=>{const n=shape(d[0],d.slice(1));n.setAttribute('fill','#e4e7de');svg.appendChild(n);});
+  const lab=document.createElementNS(ns,'g');
+  const draw=()=>{svg.querySelectorAll('[data-k]').forEach(n=>n.setAttribute('fill',mark[n.dataset.k]?'#f0c9c4':'#cdd4c4'));lab.innerHTML='';
+    R.forEach(r=>{if(!mark[r[0]])return;const x=r[1]==='c'?r[2]:r[2]+r[4]/2,y=r[1]==='c'?r[3]:r[3]+r[5]/2;const t=document.createElementNS(ns,'text');t.setAttribute('x',x);t.setAttribute('y',y+3);t.setAttribute('text-anchor','middle');
+      t.setAttribute('font-size','8');t.setAttribute('font-weight','900');t.setAttribute('fill','#b3261e');t.setAttribute('pointer-events','none');t.textContent='X';lab.appendChild(t);});
+    list.innerHTML=Object.keys(mark).map(k=>WOLF_RG[k]+'：'+(Q.mode==='x'?'X':mark[k])).join('　')||'（還沒標）';};
+  let cur=null;const chooser=document.createElement('div');chooser.className='tk-row';chooser.hidden=true;
+  (Q.labels||[]).concat(['清除']).forEach(l=>{const b=document.createElement('button');b.type='button';b.className='tk-c';b.textContent=l;b.onclick=()=>{if(!cur)return;if(l==='清除')delete mark[cur];else mark[cur]=l;chooser.hidden=true;cur=null;draw();};chooser.appendChild(b);});
+  R.forEach(r=>{const n=shape(r[1],r.slice(2));n.dataset.k=r[0];n.style.cursor='pointer';const tt=document.createElementNS(ns,'title');tt.textContent=WOLF_RG[r[0]];n.appendChild(tt);
+    n.addEventListener('click',()=>{if(Q.mode==='x'){mark[r[0]]?delete mark[r[0]]:mark[r[0]]='X';draw();}else{cur=r[0];chooser.hidden=false;chooser.firstChild&&(chooser.dataset.t='');hint.textContent='選「'+WOLF_RG[r[0]]+'」是什麼傷：';}});svg.appendChild(n);});
+  svg.appendChild(lab);const ft=document.createElementNS(ns,'text');ft.setAttribute('x',50);ft.setAttribute('y',131);ft.setAttribute('text-anchor','middle');ft.setAttribute('font-size','6');ft.textContent='正面';svg.appendChild(ft);
+  const bt=ft.cloneNode();bt.setAttribute('x',150);bt.textContent='背面';svg.appendChild(bt);
+  box.appendChild(svg);const hint=document.createElement('div');hint.className='tk-s';box.appendChild(hint);box.appendChild(chooser);const list=document.createElement('div');list.className='tk-s';box.appendChild(list);
+  const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='送出傷票';
+  go.onclick=()=>{const want=Q.want,miss=Object.keys(want).filter(k=>mark[k]!==want[k]&&!(Q.mode==='x'&&mark[k])),extra=Object.keys(mark).filter(k=>!want[k]);
+    const wrongType=Q.mode==='x'?[]:Object.keys(want).filter(k=>mark[k]&&mark[k]!==want[k]);
+    go.disabled=true;svg.style.pointerEvents='none';chooser.hidden=true;
+    const ans=Object.keys(want).map(k=>WOLF_RG[k]+(Q.mode==='x'?'':want[k])).join('、');
+    wolfDone(Q,el,!miss.length&&!extra.length,'傷票標示正確：'+ans+'。'+(Q.mode==='x'?'C 結束還沒到 WS，四肢只畫 X。':''),
+      '正確答案：'+ans+'。'+(miss.filter(k=>!mark[k]).length?'漏標：'+miss.filter(k=>!mark[k]).map(k=>WOLF_RG[k]).join('、')+'。':'')+(wrongType.length?'傷型標錯：'+wrongType.map(k=>WOLF_RG[k]).join('、')+'。':'')+(extra.length?'多標：'+extra.map(k=>WOLF_RG[k]).join('、')+'。':''));};
+  box.appendChild(go);el.appendChild(box);const ph=document.createElement('span');ph.hidden=true;el.appendChild(ph);draw();return true;}
+const WOLF_RG={neck:'頸部',chestR:'右胸',chestL:'左胸',abd:'腹部',pitR:'右腋下',pitL:'左腋下',groinR:'右鼠蹊',groinL:'左鼠蹊',uaR:'右上臂',uaL:'左上臂',faR:'右前臂',faL:'左前臂',thR:'右大腿',thL:'左大腿',caR:'右小腿',caL:'左小腿',backL:'左背',backR:'右背'};
+function wolfVitalsUI(Q,el){el.innerHTML='';const v=WOLF_CASE.vit[Q.rec],box=document.createElement('div');box.className='ticket';
+  box.innerHTML='<div class="tk-h">TCCC 戰鬥傷患照護紀錄卡（DD1380）・生命徵象及症狀</div><div class="tk-s">照上方量測紀錄填寫；沒有量的欄位留空白。</div>';
+  const F=[['時間','num'],['脈搏','num'],['血壓','sel',['','橈動脈摸不到','120/80','90/60']],['呼吸','num'],['血氧','num'],['意識','sel',['','A','V','P','U']],['疼痛指數','num']],inp={};
+  F.forEach(f=>{const row=document.createElement('label');row.className='tk-row';row.innerHTML='<span class="tk-l"></span>';row.firstChild.textContent=f[0];
+    let i;if(f[1]==='sel'){i=document.createElement('select');f[2].forEach(o=>{const op=document.createElement('option');op.value=o;op.textContent=o||'（空白）';i.appendChild(op);});}else{i=document.createElement('input');i.type='text';i.inputMode='numeric';i.size=6;}
+    i.className='tk-in';inp[f[0]]=i;row.appendChild(i);box.appendChild(row);});
+  const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='送出傷票';
+  go.onclick=()=>{const want=k=>(v[k]===undefined?'':String(v[k])),bad=F.map(f=>f[0]).filter(k=>inp[k].value.trim()!==want(k));
+    Object.values(inp).forEach(i=>i.disabled=true);go.disabled=true;
+    wolfDone(Q,el,!bad.length,'生命徵象寫了時間和數字，後送人員看得出傷患變好還是變差。',
+      '填錯：'+bad.map(k=>k+'（應該是'+(want(k)||'空白')+'）').join('、')+'。');};
+  box.appendChild(go);el.appendChild(box);const ph=document.createElement('span');ph.hidden=true;el.appendChild(ph);return true;}
+function wolfCustomUI(Q,el){if(Q.ui==='multi')return wolfMultiUI(Q,el);if(Q.ui==='ticket')return wolfTicketUI(Q,el);if(Q.ui==='body')return wolfBodyUI(Q,el);if(Q.ui==='vitals')return wolfVitalsUI(Q,el);if(Q.ui!=='sweep')return false;
   const S=[['head','circle',50,12,9],['neck','rect',45,21,10,7],['chest','rect',35,28,30,20],['abd','rect',37,48,26,14],['pelvis','rect',36,62,28,10],
     ['pitR','circle',33,31,4.5],['pitL','circle',67,31,4.5],['groinR','circle',41,73,4.5],['groinL','circle',59,73,4.5],
     ['uaR','rect',22,28,10,22],['uaL','rect',68,28,10,22],['faR','rect',18,51,10,22],['faL','rect',72,51,10,22],
@@ -571,6 +621,32 @@ function wolfBuildQS(C){
   {const q=B(32);ok(q).t='先自我介紹，再依 MIST 搭配傷票交接';ok(q).exp='先自我介紹讓對方知道你是誰，再依 MIST（機轉、傷情、生命徵象、已做處置）搭配傷票交接。';add(q);}
   {const q=out.find(x=>x.no===25);if(q){q.pt='傷票跟著傷患走：用紙膠黏在傷患身上，或壓在傷患頭後方，避免被風吹走。';ok(q).exp='傷票放在傷患身上；直接放在保溫毯上會飛走，可以用紙膠黏住，或壓在傷患頭後方。';}}
   out.forEach(q=>{const m={19.4:'M',19.5:'I',19.6:'S',19.7:'T'}[q.no];if(m)q.title='C 結束回報 MIST：'+m;});
+  /* ===== 傷票作答 ===== */
+  const AVa=C.avpu==='A'||C.avpu==='V';
+  C.vit={c:{'時間':'1500','脈搏':120,'呼吸':30,'意識':C.avpu,'膚色':'蒼白濕冷','體溫':'摸起來冰冷'},
+    t:{'時間':'1530','脈搏':126,'血壓':'橈動脈摸不到','呼吸':28,'意識':C.avpu,'疼痛指數':AVa?wolfPk([6,7,8,9]):''}};
+  out.forEach(q=>{if(q.no>=18&&q.no<26)q.rec='c';if(q.no>26.2)q.rec='t';});
+  const TK=(no,title,sit,q,pt,rest)=>Object.assign({no,phase:no>=26?TAC:TFC,title,sit,q,pt,opts:[{t:'傷票填寫正確',ok:1,r:'傷票填寫正確',d:'card',exp:''},{t:'傷票填寫有錯',ok:0,r:'傷票有錯',d:'dim',exp:''}]},rest);
+  const rep=(no,nq)=>{const i=out.findIndex(x=>x.no===no);if(i>=0){nq.rec=out[i].rec;out[i]=nq;}};
+  const ML=['砲彈','鈍器/穿刺物','燒燙傷','摔傷','手榴彈','槍傷','土製炸彈','地雷','車禍','火箭彈'];
+  const mechRow=[['創傷機轉',ML.map(m=>[m,C.mech.includes(m),C.mech.includes(m)?'現場有看到':'現場沒有發生'])]];
+  const scene=out[0].sit.replace(/^巡邏遭敵火攻擊：|，身旁弟兄倒地。$/g,'');
+  rep(19.4,TK(19.4,'C 結束回報 MIST：M','9-Line 回報完畢，用傷票回報 MIST。回想現場：'+scene+'。','在傷票勾出受傷機轉。','M：依現場看到的受傷原因勾選，有幾種就勾幾種。',{ui:'ticket',rows:mechRow}));
+  rep(28,TK(28,'傷票：M 機轉','填寫傷票。回想現場：'+scene+'。','在傷票勾出受傷機轉。','M：依現場看到的受傷原因勾選，有幾種就勾幾種。',{ui:'ticket',rows:mechRow}));
+  const rg=x=>{const sd=x.side==='左'?'L':'R';if(x.site)return x.site==='neck'?'neck':(x.site==='pit'?'pit':'groin')+sd;
+    if(x.key){const seg=x.name.slice(1);return ({'上臂':'ua','前臂':'fa','大腿':'th','小腿':'ca'})[seg]+(x.key.endsWith('L')?'L':'R');}
+    return x.loc==='abd'?'abd':(x.loc==='chest'?'chest':'back')+sd;};
+  const TL={amp:'斷肢',open:'開放性骨折',closed:'閉鎖性骨折'};
+  const wantX={},wantT={};if(J){wantX[rg(J)]='X';wantT[rg(J)]='大出血';}
+  L.forEach(l=>{wantX[rg(l)]='X';wantT[rg(l)]=TL[l.type];});C.torso.forEach(t=>{wantX[rg(t)]='X';wantT[rg(t)]=WOLF_T[t.type][0];});if(C.extra)wantT[rg(C.extra)]=TL[C.extra.type];
+  rep(19.5,TK(19.5,'C 結束回報 MIST：I','M 回報完畢。','在傷票人形圖標出目前知道的傷（畫 X）。','C 結束還沒到 WS：四肢只知道大出血，先畫 X；已看到的傷都要標。',{ui:'body',mode:'x',want:wantX}));
+  rep(29,TK(29,'傷票：I 傷情位置','在傷票人形圖上標出所有傷情。','點部位，選是什麼傷。','TACEVAC 已經知道所有傷口：位置以傷患的左右為準，傷型要寫清楚。',{ui:'body',mode:'type',want:wantT,labels:['大出血','斷肢','開放性骨折','閉鎖性骨折','彈孔','破片傷','穿刺傷','撕裂傷','擦傷','瘀傷','燒燙傷']}));
+  rep(19.6,TK(19.6,'C 結束回報 MIST：S','I 回報完畢。','照量測紀錄，把生命徵象填進傷票。','S：寫時間和數字，沒量的留空白。',{ui:'vitals',rec:'c'}));
+  rep(31,TK(31,'傷票：S 生命徵象','在傷票記錄生命徵象。','照量測紀錄，把生命徵象填進傷票。','S：寫時間和數字，沒量的留空白；有意識才問疼痛指數。',{ui:'vitals',rec:'t'}));
+  {const t30=out.find(x=>x.no===30);if(t30){const rows=JSON.parse(JSON.stringify(t30.rows));
+    rows[4][1]=rows[4][1].map(c=>/保暖|護眼罩|固定板/.test(c[0])?[c[0],0,'C 結束時還沒做（H、WS 才做）']:/戰傷藥包/.test(c[0])?[c[0],0,'C 結束時還沒到 PA']:c);
+    rows.push(['備註',[['疑似休克',1,'摸不到橈動脈'],['確定休克',0,'沒有設備能確定，只能寫疑似'],['骨盆穩固',pelvOK,pelvOK?'骨盆穩固':'骨盆不穩'],['骨盆不穩',!pelvOK,pelvOK?'骨盆穩固':'骨盆不穩']]]);
+    rep(19.7,TK(19.7,'C 結束回報 MIST：T','S 回報完畢。','在傷票勾出目前已做的處置和備註。','T：只勾已做的處置；疑似休克、骨盆狀況寫在備註。',{ui:'ticket',rows}));}}
   const QW={'你該？':'這時你該怎麼做？','你會？':'這時你會怎麼做？','接下來？':'接下來要做什麼？','你要？':'這時你要做什麼？','你決定？':'這時你決定怎麼做？'};
   out.forEach(q=>{if(QW[q.q])q.q=QW[q.q];});
   {const q=out.find(x=>x.no===13);if(q&&J){const MB={pit:['背後繞八字包紮','從腋下繞對側頸部包紮'],neck:['繞對側腋下包紮','繞頸部一圈包紮'],groin:['使用 PDD 加壓','倒三角形包紮']}[J.site],m=wolfPk([5,10]);
@@ -598,6 +674,7 @@ function wolfPrepQS(){QS.forEach((Q,i)=>{Q.id='q'+(i+1);if(!Q.sc)Q.sc=(Q.phase==
     o.seq=[[1.1,o.s||o.t,'','',''],[1.6,o.r,'',o.bb||'',o.d||'']];if(!o.ok&&!o.d)o.seq[1][4]='dim';}});
   if(CASE_READY)wolfCasePts();}
 var CASE_READY=false;
+document.head.insertAdjacentHTML('beforeend','<style>.rec[hidden]{display:none!important}</style>');
 wolfPrepQS();
 let qi=0;
 const cv=document.getElementById('cv'),g=cv.getContext('2d'),W=320,H=180,GY=150;
@@ -798,6 +875,7 @@ function reset(){
   bubble(bB);bubble(bP);setBanner('');
   const Q=QS[qi];(SETUP[Q.sc]||SETUP.fp)(Q);
   document.getElementById('title').textContent=Q.title;document.getElementById('q').textContent=Q.q;
+  if(typeof wolfRecUpdate==='function')wolfRecUpdate(Q);
   const s=document.getElementById('sit');s.textContent=Q.sit;s.hidden=!Q.sit;
   document.getElementById('phase').textContent=Q.phase;
   clearInterval(cdT);const rp=WOLF_RUN.list.indexOf(qi);document.getElementById('prog').textContent='野狼 · '+WOLF_RUN.level+' · 第 '+(rp>=0?rp+1:'—')+'/'+WOLF_RUN.list.length+' 題（題庫 #'+Q.no+'）';
