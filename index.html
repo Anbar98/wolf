@@ -801,7 +801,7 @@ function wolfSummaryHTML(){const C=WOLF_CASE,tops=[],by={};
     '<table>'+rows+'</table>'+(rev.length?'<p><b>建議回去複習：</b>'+rev.join('、')+'</p>':'<p><b>全部一次答對，太強了！</b></p>')+
     '<div class="wcard"><div class="wface">#'+f+'</div><div><b>這局傷患'+(had?'':'（新收集！）')+'</b><br>'+wolfRich(C.label)+'</div></div>'+
     '<p>傷患收集：'+got+' / 30</p><div class="wgrid">'+grid+'</div></div>';}
-function wolfNewCase(f){WOLF_RUN={miss:{}};WOLF_CASE=wolfMakeCase(f);const a=wolfBuildQS(WOLF_CASE);QS.length=0;a.forEach(q=>QS.push(q));
+function wolfNewCase(f){WOLF_RUN.miss={};WOLF_CASE=wolfMakeCase(f);const a=wolfBuildQS(WOLF_CASE);QS.length=0;a.forEach(q=>QS.push(q));
   if(typeof wolfPrepQS==='function')wolfPrepQS();return WOLF_CASE;}
 wolfNewCase(wolfCaseFromURL());
 /* ===== 野狼 美術版引擎：CUF 側視、TFC 起第一人稱 ===== */
@@ -1330,12 +1330,13 @@ let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){r
   /* 開始畫面 */
   const ov=document.createElement('div');ov.className='wstart';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','開始畫面');
   const n=QS.length,from=qi>0?`從第 ${qi+1} 題開始`:'開始任務';
+  if(!document.getElementById('wteaserCss'))document.head.insertAdjacentHTML('beforeend','<style id="wteaserCss">.wteaser{margin-top:10px;padding:8px 10px;border:1px dashed #b39b2e;border-radius:6px;background:#fff8d6;color:#3a3000;font-size:.82rem;line-height:1.5;text-align:left}</style>');
   ov.innerHTML=`<div class="box"><span class="credit"></span>
 <h2>TCCC-CLS Practice</h2><p class="sub">End-to-end task（共 ${n} 題）</p>
 <canvas width="28" height="45" aria-hidden="true"></canvas>
 <label>主手名稱<input id="wName" maxlength="10" autocomplete="off" placeholder="例：伊隆馬斯克"><span class="hint">會顯示在角色頭上，請勿使用真實姓名。可留白。</span></label>
-<div class="wlv" role="group" aria-label="選擇難度"><button class="btn sec" type="button" data-lv="初階">初階<small>10 題</small></button><button class="btn sec" type="button" data-lv="中階">中階<small>20 題</small></button><button class="btn sec" type="button" data-lv="高階">高階<small>30 題</small></button><button class="btn" type="button" data-lv="全流程">全流程<small>44 題</small></button></div><button class="btn" id="wolfStart" type="button" style="display:none"></button>
-<p class="sub" style="font-size:.8rem">選難度開始任務；題目隨機抽、照流程順序出題</p></div>`;
+<div class="wlv" role="group" aria-label="選擇難度"><button class="btn sec" type="button" data-lv="初階">初階<small>10 題</small></button><button class="btn sec" type="button" data-lv="中階">中階<small>20 題</small></button><button class="btn sec" type="button" data-lv="高階">高階<small>30 題</small></button><button class="btn" type="button" data-lv="全流程">全流程<small>${n} 題</small></button></div><button class="btn" id="wolfStart" type="button" style="display:none"></button>
+<p class="sub" style="font-size:.8rem">選難度開始任務；題目隨機抽、照流程順序出題</p><div class="wteaser">🔜 <b>即將推出</b>：傷患圖鑑收集（每位傷患都有專屬角色卡，共 30 位）、新器材與更多音效。每完成一局就會收集一位，先玩先收！</div></div>`;
   ov.querySelector('.credit').textContent=WOLF_CREDIT;ov.querySelector('#wolfStart').textContent=from;
   document.body.appendChild(ov);
   const inp=ov.querySelector('#wName');inp.value=WOLF_NAME;
