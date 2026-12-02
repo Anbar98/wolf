@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Charlie 火線救援</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 版面：上方狀態列＋中間戰場畫布＋下方搖桿與四顆動作鍵；單一深色軍綠風 */
+:root{
+  --bg:#14170f; --panel:#1e2318; --line:#39412c; --ink:#eef0e6; --quiet:#a3aa92;
+  --accent:#f0b43c; --red:#ff4a3d; --green:#7fc86a;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column;align-items:center;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+#hud{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;font-size:14px;font-variant-numeric:tabular-nums}
+#hud b{color:var(--accent)}
+#hud .hp{color:var(--red);letter-spacing:1px}
+#stage{flex:1 1 auto;min-height:0;width:100%;display:flex;justify-content:center;align-items:flex-start}
+canvas{display:block;image-rendering:pixelated;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
+#controls{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;padding:8px 6px 10px;flex:0 0 auto}
+#joy{position:relative;width:128px;height:128px;border-radius:50%;background:radial-gradient(circle,#252b1d 0,#1b2015 70%);border:2px solid var(--line);touch-action:none;flex:0 0 auto}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#3b442c;border:2px solid #5e6b46;pointer-events:none}
+#btns{display:grid;grid-template-columns:repeat(2,74px);gap:10px}
+.btn{height:62px;border-radius:14px;border:2px solid #56613f;background:#262c1d;color:var(--ink);font:700 16px/1.1 var(--font);display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;cursor:pointer}
+.btn small{font-size:10px;font-weight:400;color:var(--quiet);margin-top:3px}
+.btn.off{opacity:.38}
+.btn.ready{border-color:var(--accent);box-shadow:0 0 0 3px rgba(240,180,60,.25)}
+.btn.on{background:#5a3a10;border-color:var(--accent)}
+.btn:active{transform:scale(.95)}
+#ov{position:fixed;inset:0;background:rgba(8,10,6,.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5;touch-action:auto;-webkit-user-select:text;user-select:text}
+#ov[hidden]{display:none!important}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:420px;width:100%;padding:18px;max-height:100%;overflow:auto}
+.card h1{margin:0 0 2px;font-size:24px;letter-spacing:.04em}
+.card .sub{color:var(--accent);font-size:13px;font-weight:700;margin-bottom:8px}
+.card p,.card li{font-size:14px;line-height:1.6;color:#d9ddcd}
+.card ul{margin:6px 0;padding-left:18px}
+.tip{background:#2a2414;border-left:3px solid var(--accent);padding:8px 10px;border-radius:6px;font-size:13.5px;line-height:1.6;margin:8px 0}
+.go{display:block;width:100%;margin-top:12px;padding:13px;border:0;border-radius:10px;background:var(--accent);color:#1d1404;font:800 17px var(--font);cursor:pointer}
+.stars{font-size:32px;letter-spacing:6px;color:var(--accent);margin:2px 0}
+.stats{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+.stats span:nth-child(even){text-align:right;font-weight:700}
+.shop{display:grid;gap:6px;margin:8px 0}
+.sk{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;background:#252b1d;border-radius:8px;padding:8px 10px}
+.sk .nm{font-weight:700;font-size:14px}
+.sk .ds{font-size:12px;color:var(--quiet)}
+.sk .pips{color:var(--accent);font-size:12px;letter-spacing:2px}
+.sk button{border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;padding:7px 10px;font:700 13px var(--font);cursor:pointer;font-variant-numeric:tabular-nums}
+.sk button:disabled{border-color:var(--line);color:var(--quiet);cursor:default}
+.xpbar{font-size:15px;margin:4px 0}
+.foot{font-size:11px;color:var(--quiet);margin-top:10px;line-height:1.5}
+.reset{background:none;border:0;color:var(--quiet);font:12px var(--font);text-decoration:underline;margin-top:6px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
+</style>
+</head><body>
+
+<div id="app">
+  <div id="hud"><span>⏱ <b id="hTime">150</b></span><span class="hp" id="hHp">♥♥♥</span><span>救回 <b id="hSave">0</b></span><span>經驗 <b id="hXp">0</b></span></div>
+  <div id="stage"><canvas id="c"></canvas></div>
+  <div id="controls">
+    <div id="joy"><div id="knob"></div></div>
+    <div id="btns">
+      <div class="btn" id="bSup">壓制<small>掩體後</small></div>
+      <div class="btn" id="bShout">喊話<small>三問三答</small></div>
+      <div class="btn" id="bTq">止血帶<small>又高又緊</small></div>
+      <div class="btn" id="bDrag">拖曳<small>拉回後方</small></div>
+    </div>
+  </div>
+</div>
+<div id="ov"><div class="card" id="card"></div></div>
+
+<script>
+'use strict';
+// ===== 基本設定 =====
+const W=150, WH=640, CCP_Y=592, TIME=150;
+const FOOT='依美軍 TCCC 指引編寫，供課堂練習。實際處置以最新版指引及教官講授為準。';
+const cvs=document.getElementById('c'), ctx=cvs.getContext('2d');
+let S=3, DPR=1, VH=260;
+const rnd=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>v<a?a:v>b?b:v, dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+// ===== 存檔（只存在這台裝置） =====
+const SKILLS=[
+  {k:'spd', nm:'跑速',     ds:'移動更快', max:5},
+  {k:'drag',nm:'拖曳速度', ds:'拖傷患時走更快', max:5},
+  {k:'sup', nm:'火力壓制', ds:'火線退更快、推得更遠', max:5},
+  {k:'tq',  nm:'止血帶熟練', ds:'上止血帶更快', max:5},
+  {k:'arm', nm:'防護',     ds:'可承受多一次中彈', max:3},
+];
+let SAVE={xp:0,mission:1,best:0,lv:{spd:0,drag:0,sup:0,tq:0,arm:0}};
+try{const s=JSON.parse(localStorage.getItem('charlie_save')||'null');if(s&&s.lv)SAVE=Object.assign(SAVE,s,{lv:Object.assign(SAVE.lv,s.lv)});}catch(e){}
+function store(){try{localStorage.setItem('charlie_save',JSON.stringify(SAVE));}catch(e){}}
+const cost=k=>20+SAVE.lv[k]*20;
+function stats(){const L=SAVE.lv;return{
+  spd:36+6*L.spd, drag:13+4.5*L.drag, push:16+7*L.sup, reach:36+26*L.sup,
+  tq:3.2-0.4*L.tq, hp:3+L.arm };}
+
+// ===== 地圖 =====
+let G=null, BG=null;
+function rectHit(x,y,r,c){return x>c.x-r&&x<c.x+c.w+r&&y>c.y-r&&y<c.y+c.h+r;}
+function makeMap(){
+  const covers=[];
+  // 傷患收集點沙包牆（中間留缺口）
+  covers.push({x:4,y:CCP_Y-8,w:52,h:7,t:'bag'},{x:94,y:CCP_Y-8,w:52,h:7,t:'bag'});
+  for(let y=535;y>60;y-=rnd(44,58)){
+    const n=Math.random()<.55?2:1;let tries=0,placed=0;
+    while(placed<n&&tries++<20){
+      const w=Math.round(rnd(18,30)),x=Math.round(rnd(8,W-8-w)),yy=Math.round(y+rnd(-8,8));
+      const c={x,y:yy,w,h:Math.random()<.5?7:9,t:Math.random()<.6?'bag':'rock'};
+      if(covers.some(o=>Math.abs(o.y-c.y)<30&&c.x<o.x+o.w+22&&c.x+c.w+22>o.x))continue;
+      covers.push(c);placed++;
+    }
+  }
+  return covers;
+}
+function makeBG(covers){
+  const c=document.createElement('canvas');c.width=W;c.height=WH;const g=c.getContext('2d');
+  g.fillStyle='#4b5a31';g.fillRect(0,0,W,WH);
+  for(let i=0;i<1400;i++){g.fillStyle=['#43512b','#55663a','#3e4b27','#5c6d3e'][i%4];g.fillRect(Math.floor(rnd(0,W)),Math.floor(rnd(0,WH)),1+(i%3===0),1);}
+  // 泥土小徑
+  for(let y=0;y<WH;y+=2){const x=W/2+Math.sin(y/37)*26;g.fillStyle='rgba(110,92,58,.35)';g.fillRect(Math.round(x-6),y,12,2);}
+  // 敵方樹林
+  for(let x=-4;x<W;x+=7){const h=rnd(16,28);g.fillStyle='#24301a';g.fillRect(x,0,9,h);g.fillStyle='#2e3d20';g.fillRect(x+2,0,5,h-4);}
+  // 傷患收集點地面
+  g.fillStyle='#5d5a3c';g.fillRect(0,CCP_Y,W,WH-CCP_Y);
+  for(let i=0;i<200;i++){g.fillStyle='#544f33';g.fillRect(Math.floor(rnd(0,W)),Math.floor(rnd(CCP_Y,WH)),1,1);}
+  const mx=W/2-6;g.fillStyle='#8a2a22';g.fillRect(mx,CCP_Y+20,12,12);g.fillStyle='#eee';g.fillRect(mx+5,CCP_Y+22,2,8);g.fillRect(mx+2,CCP_Y+25,8,2);
+  return c;
+}
+function makeCasualties(m,covers){
+  const n=Math.min(8,4+m), arr=[];
+  for(let i=0;i<n;i++){
+    let x,y,ok=false,t=0;
+    const band=540-(i/(n-1))*440;
+    while(!ok&&t++<40){x=rnd(14,W-14);y=band+rnd(-18,18);ok=!covers.some(c=>rectHit(x,y,8,c))&&!arr.some(o=>Math.hypot(o.x-x,o.y-y)<22);}
+    const r=Math.random(), type= i===0?'A' : r<.28?'A':r<.5?'B':r<.78?'C':'D';
+    const limb= type==='D'?null : type==='A'?'arm' : type==='B'?'leg' : (Math.random()<.5?'arm':'leg');
+    arr.push({x,y,y0:y,type,limb,conscious:type==='A'||type==='B',blood:100,tq:false,guided:false,known:false,
+      state:'down',selfT:0,bonus:0,bubble:null,bubT:0,wrongTq:false,flick:rnd(0,6)});
+  }
+  return arr;
+}
+
+// ===== 開局 =====
+function newGame(){
+  const st=stats(), covers=makeMap();
+  BG=makeBG(covers);
+  G={t:0,time:TIME,state:'play',lineY:430,covers,cas:makeCasualties(SAVE.mission,covers),
+    p:{x:W/2,y:612,hp:st.hp,sup:false,drag:null,busy:null,inv:0,expo:0,walk:0,fx:0,fy:-1,flash:0},
+    pops:[],tracers:[],xp:0,saved:0,lost:0,hits:0,toastT:0,toastMsg:'',tips:{},endT:0,cam:WH-VH};
+  updHud();
+}
+function tipOnce(k,msg){if(G.tips[k])return;G.tips[k]=1;toast(msg);}
+function toast(msg){G.toastMsg=msg;G.toastT=3.2;}
+function pop(x,y,s,col){G.pops.push({x,y,s,col:col||'#fff',t:0});}
+
+// ===== 掩體判定：人在掩體正後方（南側）就算 =====
+function coverOf(p){return G.covers.find(c=>p.y>=c.y+c.h-1&&p.y<=c.y+c.h+12&&p.x>=c.x-3&&p.x<=c.x+c.w+3);}
+function blocked(x,y){if(x<4||x>W-4||y<24||y>WH-4)return true;return G.covers.some(c=>rectHit(x,y,2.5,c));}
+function tryMove(p,dx,dy){if(!blocked(p.x+dx,p.y))p.x+=dx;if(!blocked(p.x,p.y+dy))p.y+=dy;}
+function nearCas(r,filter){let best=null,bd=r;for(const c of G.cas){if(!filter(c))continue;const d=dist(c,G.p);if(d<bd){bd=d;best=c;}}return best;}
+const alive=c=>c.state!=='saved'&&c.state!=='dead';
+
+// ===== 動作 =====
+function act(kind){
+  if(!G||G.state!=='play')return;
+  const p=G.p, st=stats();
+  if(p.busy){toast('正在處置中…移動搖桿可中斷');return;}
+  if(kind==='sup'){
+    if(p.drag){toast('拖曳中無法壓制，先放下傷患');return;}
+    if(p.sup){p.sup=false;return;}
+    if(!coverOf(p)){toast('要先躲到掩體後方，才能火力壓制');return;}
+    p.sup=true;pop(p.x,p.y-10,'火力壓制！','#f0b43c');tipOnce('sup','壓制中火線會往前退，退到你的壓制距離為止');return;
+  }
+  if(kind==='shout'){
+    const c=nearCas(46,x=>x.state==='down'&&!x.guided);
+    if(!c){toast('附近沒有可喊話的傷患（距離約 2 格掩體內）');return;}
+    c.guided=true;c.known=true;p.sup=false;
+    if(!c.conscious){say(c,'……（沒有反應）',2);toast('沒有反應：要靠近替他上止血帶或拖曳');return;}
+    p.busy={k:'shout',t:0,dur:2.4,c};
+    return;
+  }
+  if(kind==='tq'){
+    const c=nearCas(11,x=>x.state==='down'||x.state==='drag');
+    if(!c){toast('要靠到傷患旁邊才能上止血帶');return;}
+    c.known=true;
+    if(!c.limb){if(!c.wrongTq){c.wrongTq=true;}toast('軀幹中彈：止血帶用不上，直接拖曳到掩體後');say(c,'傷在軀幹',1.5);return;}
+    if(c.tq){toast('已經上好止血帶了');return;}
+    if(p.drag===c){p.drag=null;c.state='down';}
+    p.sup=false;p.busy={k:'tq',t:0,dur:st.tq,c};
+    if(p.y<G.lineY&&!coverOf(p))tipOnce('tqfire','在火線區裡上止血帶很危險！可以先壓制、或先拖到掩體後');
+    return;
+  }
+  if(kind==='drag'){
+    if(p.drag){const c=p.drag;p.drag=null;c.state='down';pop(c.x,c.y-8,'放下','#ddd');return;}
+    const c=nearCas(11,x=>x.state==='down'||x.state==='crawl');
+    if(!c){toast('要靠到傷患旁邊才能拖曳');return;}
+    c.known=true;p.sup=false;p.drag=c;c.state='drag';
+    if(c.limb&&!c.tq)tipOnce('dragbleed','他還在大出血，記得找時機上止血帶');
+    else tipOnce('drag','拖回最下方的傷患收集點就算救回');
+  }
+}
+function say(c,s,d){c.bubble=s;c.bubT=d||1.8;}
+
+function finishBusy(){
+  const p=G.p,b=p.busy,c=b.c;p.busy=null;
+  if(b.k==='tq'){
+    c.tq=true;c.bonus+=5;pop(c.x,c.y-10,'止血帶：又高又緊！','#7fc86a');
+  }
+  if(b.k==='shout'){
+    c.state='self';c.selfT=3;say(c,'可以！我自己綁',2);
+  }
+}
+
+// ===== 中彈 =====
+function hit(){
+  const p=G.p;p.hp--;G.hits++;p.inv=1.6;p.flash=0.5;p.expo=0;p.sup=false;p.busy=null;
+  if(p.drag){p.drag.state='down';p.drag=null;}
+  pop(p.x,p.y-12,'中彈！','#ff4a3d');toast('中彈了！先找掩蔽，再火力反擊');
+  if(p.hp<=0)endGame('down');
+  updHud();
+}
+
+// ===== 更新 =====
+let joy={x:0,y:0}, keys={};
+function input(){let x=joy.x,y=joy.y;
+  if(keys.ArrowLeft||keys.a)x=-1;if(keys.ArrowRight||keys.d)x=1;if(keys.ArrowUp||keys.w)y=-1;if(keys.ArrowDown||keys.s)y=1;
+  const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}return{x,y,m:Math.min(1,m)};}
+
+function update(dt){
+  if(G.state==='end')return;
+  G.t+=dt;G.time-=dt;const p=G.p,st=stats();
+  if(G.time<=0){G.time=0;endGame('time');return;}
+  // 移動
+  const iv=input();
+  if(iv.m>0.15){
+    if(p.busy){p.busy=null;toast('處置中斷');}
+    p.sup=false;
+    const sp=(p.drag?st.drag:st.spd)*iv.m;tryMove(p,iv.x*sp*dt,iv.y*sp*dt);p.walk+=dt*sp/10;p.fx=iv.x;p.fy=iv.y;
+  }
+  if(p.sup&&!coverOf(p))p.sup=false;
+  // 處置計時
+  if(p.busy){const b=p.busy;b.t+=dt;
+    if(b.k==='shout'){const q=['能自己上止血帶嗎？','能自己火力反擊嗎？','能自己移動到掩體後方嗎？'];const i=Math.min(2,Math.floor(b.t/0.8));if(p._q!==i){p._q=i;pop(p.x,p.y-12,q[i],'#f6e6b0');}}
+    if(b.t>=b.dur){p._q=-1;finishBusy();}}
+  // 拖曳中的傷患跟在後面
+  if(p.drag){const c=p.drag;const tx=p.x-p.fx*7,ty=p.y-p.fy*7+2;c.x+=(tx-c.x)*Math.min(1,dt*10);c.y+=(ty-c.y)*Math.min(1,dt*10);
+    if(p.y>CCP_Y+6){rescue(c);p.drag=null;}}
+  // 火線：沒壓制就往我方逼近；壓制就往回退，最多退到「我方位置－壓制距離」
+  const creep=Math.min(12,4+0.6*(SAVE.mission-1)+G.t*0.02);
+  if(p.sup){const lim=Math.max(26,p.y-st.reach);if(G.lineY>lim)G.lineY=Math.max(lim,G.lineY-st.push*dt);
+    if(Math.random()<dt*9)G.tracers.push({x0:p.x,y0:p.y-6,x1:rnd(10,W-10),y1:rnd(4,24),t:0,d:.12,col:'#fff3b0'});}
+  else G.lineY=Math.min(CCP_Y-4,G.lineY+creep*dt);
+  // 敵方火力曳光
+  if(Math.random()<dt*(p.sup?1.2:4)){const ty=rnd(24,G.lineY);G.tracers.push({x0:rnd(10,W-10),y0:18,x1:rnd(4,W-4),y1:ty,t:0,d:.16,col:'#ff8a70'});}
+  // 中彈判定
+  p.inv=Math.max(0,p.inv-dt);p.flash=Math.max(0,p.flash-dt);
+  if(p.y<G.lineY&&p.inv<=0){
+    tipOnce('zone','進入火線區！快找掩蔽');
+    p.expo+=dt;const cov=!!coverOf(p);
+    let rate=cov?(p.sup?0.03:0.07):0.45;if(p.busy&&p.busy.k==='tq')rate=cov?0.15:0.7;if(p.drag)rate*=1.3;
+    if(p.expo>0.6&&Math.random()<rate*dt)hit();
+  }else p.expo=0;
+  // 傷患
+  for(const c of G.cas){
+    if(!alive(c))continue;
+    c.bubT=Math.max(0,c.bubT-dt);
+    if(!c.known&&dist(c,p)<40)c.known=true;
+    const bleed=c.limb?(c.tq?0:2.4):1.1;c.blood-=bleed*dt;
+    if(c.blood<=0){c.blood=0;c.state='dead';G.lost++;if(p.drag===c)p.drag=null;if(p.busy&&p.busy.c===c)p.busy=null;pop(c.x,c.y-8,'傷患陣亡','#bbb');updHud();continue;}
+    if(c.state==='self'){c.selfT-=dt;if(c.selfT<=0){c.tq=true;c.bonus+=10;
+      if(c.limb==='arm'){c.state='crawl';say(c,'我自己爬回去！',2);pop(c.x,c.y-12,'引導自救成功','#7fc86a');}
+      else{c.state='down';say(c,'綁好了，但腿動不了！',2.4);pop(c.x,c.y-12,'自救止血成功','#7fc86a');}}}
+    if(c.state==='crawl'){c.y+=7*dt;c.x+=(W/2-c.x)*dt*0.15;if(c.y>CCP_Y+6)rescue(c);}
+    if(c.state==='down'&&c.conscious&&!c.guided&&c.bubT<=0&&Math.random()<dt*0.25)say(c,'醫護兵！我中彈了！',1.6);
+  }
+  if(G.cas.every(c=>!alive(c))){G.endT+=dt;if(G.endT>1)endGame('all');}
+  // 特效
+  for(const t of G.tracers)t.t+=dt;G.tracers=G.tracers.filter(t=>t.t<t.d);
+  for(const o of G.pops)o.t+=dt;G.pops=G.pops.filter(o=>o.t<1.4);
+  G.toastT=Math.max(0,G.toastT-dt);
+  G.cam+=((clamp(p.y-VH*0.62,0,WH-VH))-G.cam)*Math.min(1,dt*6);
+}
+function rescue(c){
+  c.state='saved';G.saved++;
+  const xp=8+Math.max(0,Math.round((CCP_Y-c.y0)/30))+c.bonus;G.xp+=xp;
+  pop(c.x,c.y-10,'救回！＋'+xp+' 經驗','#f0b43c');updHud();
+}
+
+// ===== 畫面 =====
+function resize(){
+  DPR=Math.min(3,window.devicePixelRatio||1);
+  const st=document.getElementById('stage').getBoundingClientRect();
+  const aw=Math.max(200,st.width), ah=Math.max(200,st.height-4);
+  S=Math.min(aw/W, ah/200);
+  VH=Math.min(WH,Math.floor(ah/S));
+  cvs.style.width=Math.floor(W*S)+'px';cvs.style.height=Math.floor(VH*S)+'px';
+  cvs.width=Math.floor(W*S*DPR);cvs.height=Math.floor(VH*S*DPR);
+  if(G)G.cam=clamp(G.cam,0,WH-VH);
+}
+function R(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(Math.round(x),Math.round(y-G.cam),w,h);}
+function txt(x,y,s,col,size,align){const k=S*DPR;size*=3;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.font='700 '+Math.round(size*DPR)+'px '+getComputedStyle(document.body).fontFamily;
+  ctx.textAlign=align||'center';ctx.textBaseline='middle';if(!align){const hw=ctx.measureText(s).width/2+2*DPR;x=clamp(x*k,hw,cvs.width-hw)/k;}ctx.lineWidth=Math.max(2,DPR*2.5);ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(s,x*k,(y-G.cam)*k);ctx.fillStyle=col;ctx.fillText(s,x*k,(y-G.cam)*k);ctx.restore();}
+function drawSoldier(x,y,o){
+  const bob=o.moving?(Math.floor(o.walk)%2):0;
+  R(x-3,y-2,6,6,o.body);R(x-2,y-5+bob*0,4,4,o.helm);R(x-1,y-4,2,2,o.helm2);
+  if(o.moving){R(x-3,y+4,2,2-bob,'#2a2f20');R(x+1,y+4,2,1+bob,'#2a2f20');}else{R(x-3,y+4,2,2,'#2a2f20');R(x+1,y+4,2,2,'#2a2f20');}
+  if(o.gun){R(x+2,y-8,1,7,'#1d1d1d');}
+}
+function render(){
+  const k=S*DPR;ctx.setTransform(k,0,0,k,0,0);ctx.imageSmoothingEnabled=false;
+  ctx.clearRect(0,0,W,VH);
+  ctx.drawImage(BG,0,Math.round(G.cam),W,VH,0,0,W,VH);
+  const p=G.p,pc=coverOf(p);
+  // 掩體
+  for(const c of G.covers){
+    if(c.t==='bag'){R(c.x,c.y,c.w,c.h,'#b59a62');for(let i=0;i<c.w;i+=6)R(c.x+i,c.y,1,c.h,'#8c7547');R(c.x,c.y+Math.floor(c.h/2),c.w,1,'#8c7547');R(c.x,c.y+c.h,c.w,2,'rgba(0,0,0,.25)');}
+    else{R(c.x,c.y,c.w,c.h,'#7d7f78');R(c.x+2,c.y+1,c.w-4,2,'#9a9c93');R(c.x,c.y+c.h,c.w,2,'rgba(0,0,0,.25)');}
+    if(c===pc){ctx.fillStyle='rgba(240,180,60,.25)';ctx.fillRect(c.x-2,c.y+c.h-G.cam,c.w+4,13);}
+  }
+  // 火線區
+  const ly=G.lineY-G.cam;
+  if(ly>0){ctx.fillStyle='rgba(220,25,20,.24)';ctx.fillRect(0,0,W,ly);
+    const fl=(Math.sin(G.t*14)>0)?'#ff4a3d':'#ff7a62';for(let x=0;x<W;x+=6){ctx.fillStyle=fl;ctx.fillRect(x,Math.round(ly)-1,4,2);}}
+  // 傷患
+  for(const c of G.cas){
+    const x=Math.round(c.x),y=Math.round(c.y);
+    if(c.state==='saved')continue;
+    if(c.state==='dead'){R(x-5,y-1,10,3,'#6b6b62');R(x-7,y-1,3,3,'#80807a');continue;}
+    if(c.limb&&!c.tq&&c.state!=='drag'){ctx.fillStyle='rgba(150,20,20,.7)';const px=c.limb==='leg'?x+4:x-1;ctx.fillRect(px-1,y-G.cam+2,4+Math.min(4,Math.floor((100-c.blood)/25)),2);}
+    if(c.state==='crawl'){drawSoldier(x,y,{body:'#5d6c3d',helm:'#3e4a29',helm2:'#4d5b33',moving:true,walk:G.t*4});}
+    else{R(x-5,y-1,10,4,'#5d6c3d');R(x-8,y-1,3,3,'#3e4a29');R(x+5,y,3,2,'#2a2f20');}
+    if(c.tq){const tx=c.limb==='leg'?x+3:x-2;R(tx,y-1,1,4,'#111');}
+    // 血量條
+    if(c.known||dist(c,p)<60){R(x-6,y-6,12,2,'#2a1a18');R(x-6,y-6,Math.ceil(12*c.blood/100),2,c.blood>50?'#d33':'#ff6d3a');}
+  }
+  // 玩家
+  if(!(p.inv>0&&Math.floor(G.t*12)%2)){
+    drawSoldier(p.x,p.y,{body:'#6f8045',helm:'#33401f',helm2:'#f0b43c',moving:joy.m>0.15||input().m>0.15,walk:p.walk,gun:p.sup});
+    if(p.sup&&Math.random()<.5){R(p.x+1,p.y-10,3,3,'#fff3b0');}
+  }
+  // 曳光
+  for(const t of G.tracers){const a=t.t/t.d;const x=t.x0+(t.x1-t.x0)*a,y=t.y0+(t.y1-t.y0)*a;R(x,y,1,3,t.col);}
+  // 文字
+  for(const c of G.cas){
+    if(!alive(c))continue;
+    if(!c.known){txt(c.x,c.y-11,'？','#ffd36b',6);continue;}
+    const tag=c.state==='self'?'自己綁止血帶中…':c.state==='crawl'?'自行爬回':c.state==='drag'?'':(c.limb?(c.limb==='arm'?'手臂':'大腿')+(c.tq?'・已止血':'大出血'):'軀幹中彈')+(c.conscious?'・清醒':'・昏迷');
+    if(tag)txt(c.x,c.y+9,tag,c.tq?'#bfe3a8':'#ffd0c8',3.4);
+    if(c.bubT>0&&c.bubble)txt(c.x,c.y-12,c.bubble,'#fff',3.6);
+  }
+  if(p.busy){const b=p.busy,a=b.t/b.dur;R(p.x-8,p.y-12,16,2,'#222');R(p.x-8,p.y-12,Math.round(16*a),2,'#f0b43c');
+    if(b.k==='tq')txt(p.x,p.y-16,'上止血帶…','#fff',3.6);}
+  for(const o of G.pops)txt(o.x,o.y-o.t*10,o.s,o.col,4.2);
+  if(G.lineY-G.cam>10)txt(4,G.lineY-5,'火線區',(p.sup?'#ffc0b0':'#ff9a8a'),3.6,'left');
+  txt(W/2,WH-12,'傷患收集點',"#e8e0b8",4);
+  // 畫面外傷患提示
+  for(const c of G.cas){if(alive(c)&&c.y<G.cam+4){ctx.fillStyle=c.known?'#ff8a70':'#ffd36b';const x=Math.round(c.x);ctx.fillRect(x-2,2,5,1);ctx.fillRect(x-1,1,3,1);ctx.fillRect(x,0,1,1);}}
+  // 中彈閃紅
+  if(p.flash>0){ctx.fillStyle='rgba(255,40,30,'+(p.flash*0.6)+')';ctx.fillRect(0,0,W,VH);}
+  // 提示框
+  if(G.toastT>0){ctx.save();ctx.setTransform(1,0,0,1,0,0);const fs=Math.round(13.5*DPR);ctx.font='700 '+fs+'px '+getComputedStyle(document.body).fontFamily;
+    const w=Math.min(cvs.width-16*DPR,ctx.measureText(G.toastMsg).width+fs*1.4),h=fs*2;const x=(cvs.width-w)/2,y=cvs.height-h-8*DPR;
+    ctx.globalAlpha=Math.min(1,G.toastT*2);ctx.fillStyle='rgba(20,23,15,.9)';ctx.fillRect(x,y,w,h);ctx.fillStyle='#f0b43c';ctx.fillRect(x,y,3*DPR,h);
+    ctx.fillStyle='#eef0e6';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(G.toastMsg,cvs.width/2,y+h/2,w-fs);ctx.restore();}
+}
+
+// ===== 按鈕狀態與狀態列 =====
+const $=id=>document.getElementById(id);
+function updButtons(){
+  if(!G)return;const p=G.p;
+  const near=nearCas(11,x=>x.state==='down'||x.state==='crawl'||x.state==='drag');
+  const shout=nearCas(46,x=>x.state==='down'&&!x.guided);
+  $('bSup').className='btn'+(p.sup?' on':coverOf(p)&&!p.drag?' ready':' off');
+  $('bShout').className='btn'+(shout?' ready':' off');
+  $('bTq').className='btn'+(near&&near.limb&&!near.tq?' ready':near?'':' off');
+  $('bDrag').className='btn'+(p.drag?' on':near?' ready':' off');
+  $('bDrag').firstChild.nodeValue=p.drag?'放下':'拖曳';
+  $('bSup').firstChild.nodeValue=p.sup?'停止':'壓制';
+}
+function updHud(){
+  if(!G)return;
+  $('hTime').textContent=Math.ceil(G.time);$('hHp').textContent='♥'.repeat(Math.max(0,G.p.hp))+'♡'.repeat(Math.max(0,stats().hp-G.p.hp));
+  $('hSave').textContent=G.saved+'/'+G.cas.length;$('hXp').textContent=G.xp;
+}
+
+// ===== 主迴圈 =====
+let last=0,hudT=0;
+function loop(ts){
+  const dt=Math.min(0.05,(ts-last)/1000||0);last=ts;
+  if(G&&G.state==='play'){update(dt);hudT+=dt;if(hudT>0.2){hudT=0;updHud();}}
+  if(G){updButtons();render();}
+  requestAnimationFrame(loop);
+}
+
+// ===== 開始／結算畫面 =====
+function showBrief(){
+  $('card').innerHTML=`<h1>Charlie 火線救援</h1><div class="sub">第 ${SAVE.mission} 次任務・敵火下照護（CUF）</div>
+  <p>紅色<b>火線區</b>會慢慢往我方逼近。躲到任何<b>掩體後方</b>按「壓制」，火線就會退回去；壓制升級後能推得更遠，救到更深處的傷患。</p>
+  <ul><li><b>喊話</b>：在掩體後就能喊，清醒的傷患會照三問三答自救。</li>
+  <li><b>止血帶</b>：只給四肢大出血用，綁「又高又緊」。</li>
+  <li><b>拖曳</b>：把傷患拉回最下方的傷患收集點。</li></ul>
+  <div class="tip">CUF 第一步：先尋找掩蔽，再火力反擊。站在火線區裡沒有掩護，很容易中彈。</div>
+  <p style="font-size:12.5px;color:var(--quiet)">電腦：方向鍵／WASD 移動，空白鍵壓制，1 喊話、2 止血帶、3 拖曳。</p>
+  <button class="go" id="goBtn">出任務</button><div class="foot">${FOOT}</div>`;
+  $('ov').hidden=false;$('goBtn').onclick=()=>{$('ov').hidden=true;newGame();};
+}
+function endGame(why){
+  if(G.state==='end')return;G.state='end';
+  const total=G.cas.length,saved=G.saved,ratio=saved/total;
+  const stars=why==='down'?Math.min(1,saved>0?1:0):ratio>=.8?3:ratio>=.5?2:saved>0?1:0;
+  SAVE.xp+=G.xp;SAVE.best=Math.max(SAVE.best,saved);SAVE.mission++;store();
+  const title=why==='down'?'你倒下了':why==='all'?'任務完成':'時間到';
+  const lesson=why==='down'?'中彈太多次。記得：先找掩蔽、壓制火力，再前進救人。'
+    :G.cas.some(c=>c.wrongTq)?'軀幹中彈不能用止血帶，敵火下直接拖曳到掩體後方。'
+    :G.lost>0?'沒上止血帶的四肢大出血很快就會失血過多，先止血再拖曳。'
+    :'清醒的傷患用喊話引導自救，可以少冒一次險。';
+  G.result={title,stars,saved,total,lesson};
+  setTimeout(showShop,700);
+}
+function showShop(){
+  const r=G.result;
+  const rows=SKILLS.map(s=>{const lv=SAVE.lv[s.k],mx=lv>=s.max,c=cost(s.k);
+    return `<div class="sk"><div><div class="nm">${s.nm} <span class="pips">${'■'.repeat(lv)}${'□'.repeat(s.max-lv)}</span></div><div class="ds">${s.ds}</div></div>
+    <button data-k="${s.k}" ${mx||SAVE.xp<c?'disabled':''}>${mx?'已滿級':'升級 '+c}</button></div>`;}).join('');
+  $('card').innerHTML=`<h1>${r.title}</h1><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3-r.stars)}</div>
+  <div class="stats"><span>救回傷患</span><span>${r.saved} / ${r.total}</span><span>陣亡</span><span>${G.lost}</span><span>中彈次數</span><span>${G.hits}</span><span>本次經驗</span><span>＋${G.xp}</span></div>
+  <div class="tip">${r.lesson}</div>
+  <div class="xpbar">可用經驗：<b style="color:var(--accent)">${SAVE.xp}</b></div>
+  <div class="shop">${rows}</div>
+  <button class="go" id="goBtn">再出任務</button>
+  <button class="reset" id="rstBtn">重設進度</button><div class="foot">${FOOT}</div>`;
+  $('ov').hidden=false;
+  $('card').querySelectorAll('.sk button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;const c=cost(k);if(SAVE.xp>=c){SAVE.xp-=c;SAVE.lv[k]++;store();showShop();}});
+  $('goBtn').onclick=()=>{$('ov').hidden=true;newGame();};
+  const rb=$('rstBtn');rb.onclick=()=>{if(rb.dataset.sure){SAVE={xp:0,mission:1,best:0,lv:{spd:0,drag:0,sup:0,tq:0,arm:0}};store();showBrief();}else{rb.dataset.sure=1;rb.textContent='再按一次確認重設（經驗與升級會清空）';}};
+}
+
+// ===== 操作 =====
+const J=$('joy'),KN=$('knob');let jid=null;
+function joySet(e){const r=J.getBoundingClientRect();let x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);const R0=r.width/2-14,m=Math.hypot(x,y);if(m>R0){x*=R0/m;y*=R0/m;}
+  KN.style.transform=`translate(${x}px,${y}px)`;joy.x=x/R0;joy.y=y/R0;joy.m=Math.hypot(joy.x,joy.y);}
+J.addEventListener('pointerdown',e=>{jid=e.pointerId;J.setPointerCapture(jid);joySet(e);e.preventDefault();});
+J.addEventListener('pointermove',e=>{if(e.pointerId===jid)joySet(e);});
+const jEnd=e=>{if(e.pointerId!==jid)return;jid=null;joy={x:0,y:0,m:0};KN.style.transform='';};
+J.addEventListener('pointerup',jEnd);J.addEventListener('pointercancel',jEnd);
+[['bSup','sup'],['bShout','shout'],['bTq','tq'],['bDrag','drag']].forEach(([id,k])=>$(id).addEventListener('pointerdown',e=>{e.preventDefault();act(k);}));
+addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;
+  if(k===' '){act('sup');e.preventDefault();}if(k==='1'||k==='j')act('shout');if(k==='2'||k==='k')act('tq');if(k==='3'||k==='l')act('drag');
+  if(k.startsWith('Arrow'))e.preventDefault();});
+addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;});
+addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{keys={};});
+
+resize();newGame();G.state='brief';render();showBrief();requestAnimationFrame(loop);
+</script>
+</body></html>
