@@ -54,6 +54,7 @@ footer{font-size:.82rem;color:var(--muted)}
 .bubble{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#111;font-family:var(--f-pixel);font-size:clamp(11px,2.8vw,14px);line-height:1.3;padding:3px 7px;border:2px solid #111;border-radius:6px;white-space:nowrap;pointer-events:none}
 .bubble[hidden]{display:none}
 .row{display:flex;gap:10px;margin-top:10px}
+.sweep{display:flex;flex-direction:column;gap:8px;align-items:center}.sweep-svg{width:min(260px,70vw);height:auto;touch-action:manipulation}.sweep .btn{max-width:320px}
 .pickcase{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pickcase select,.pickcase button{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
 .btn.sec{background:transparent;color:var(--fg);border:2px solid var(--line)}
 </style>
@@ -61,11 +62,11 @@ footer{font-size:.82rem;color:var(--muted)}
 <div class="wrap">
   <header>
     <span class="tag" id="prog"></span>
-    <h1><span id="title"></span><span class="draft">試做版 v3 分支</span></h1>
+    <h1><span id="title"></span><span class="draft">試做版 v4 分支</span></h1>
   </header>
   <div class="pickcase" id="pickcase">教官檢查：
-    <select id="pcSite"><option value="">大出血隨機</option><option value="neck">頸部</option><option value="pit">腋下</option><option value="groin">鼠蹊</option><option value="armL">左前臂</option><option value="armR">右前臂</option><option value="legL">左小腿</option><option value="legR">右小腿</option></select>
-    <select id="pcWound"><option value="">胸口隨機</option><option value="hole">彈孔</option><option value="stab">穿刺傷</option><option value="tear">撕裂傷</option><option value="bruise">瘀傷</option><option value="burn">燒燙傷</option></select>
+    <select id="pcSite"><option value="">大出血隨機</option><option value="JL">交界＋四肢</option><option value="LL">雙四肢</option><option value="neck">頸部</option><option value="pit">腋下</option><option value="groin">鼠蹊</option><option value="armL">左前臂</option><option value="armR">右前臂</option><option value="legL">左小腿</option><option value="legR">右小腿</option></select>
+    <select id="pcWound"><option value="">軀幹隨機</option><option value="hole">彈孔</option><option value="frag">破片傷</option><option value="abr">擦傷</option><option value="stab">穿刺傷</option><option value="tear">撕裂傷</option><option value="bruise">瘀傷</option><option value="burn">燒燙傷</option></select>
     <select id="pcPelvis"><option value="">骨盆隨機</option><option value="ok">穩固</option><option value="bad">不穩</option></select>
     <button type="button" id="pcGo">換傷患重來</button></div>
   <div class="stage">
@@ -221,146 +222,260 @@ const QS=[
   {t:"依 MIST 搭配傷票交接",ok:1,r:"MIST 交接完成！",d:"card",exp:"依 MIST（機轉、傷情、生命徵象、已做處置）搭配傷票交接，資訊清楚確實。"},
   {t:"把傷票交出去就好",ok:0,r:"對方漏看了重點",d:"dim",exp:"要口頭搭配傷票交接，確認對方收到。"}]}
 ];
-/* ===== 分支化（2026-12-02）：每局隨機一位傷患，題目跟著傷患改 =====
-   QS 上面是主線範本；wolfNewCase() 依隨機傷患重組 QS。網址加 ?case=neck,stab,bad 可指定傷患（教官檢查用）
-   部位 neck/pit/groin/armL/armR/legL/legR，傷型 hole/stab/tear/bruise/burn，骨盆 ok/bad，交界處左右 L/R，胸口左右 cL/cR */
+/* ===== 分支化 v4（2026-12-02）：每局隨機一位傷患，題目跟著傷患改 =====
+   QS 上面是主線範本；wolfNewCase(f) 依隨機傷患重組 QS。f 可指定：pattern（neck/pit/groin/armL/armR/legL/legR/JL 交界＋四肢/LL 雙四肢）、wound（第一處軀幹傷型）、pelvis（ok/bad）
+   每局三必考：大出血（交界處或四肢，可混搭）＋軀幹傷 1–2 處（胸、腹、背）＋四肢傷（斷肢／開放性／閉鎖性骨折） */
 const QS_BASE=JSON.parse(JSON.stringify(QS));
 let WOLF_CASE=null;
-const WOLF_LIMB={armL:'左前臂',armR:'右前臂',legL:'左小腿',legR:'右小腿'};
-const WOLF_WOUND={hole:['彈孔','一個彈孔'],stab:['穿刺傷','插著一根穿刺物'],tear:['撕裂傷','一道撕裂傷'],bruise:['瘀傷','一大片瘀傷'],burn:['燒燙傷','一片燒燙傷']};
-function wolfMakeCase(f){f=f||{};const pk=a=>a[Math.floor(Math.random()*a.length)];
-  const site=f.site||pk(['neck','pit','groin','armL','armR','legL','legR']),side=f.side||pk(['左','右']);
-  const wound=f.wound||pk(Object.keys(WOLF_WOUND)),wside=f.wside||pk(['左','右']),pelvis=f.pelvis||pk(['ok','bad']);
-  const junc=!WOLF_LIMB[site],part=site==='neck'?'頸部':site==='pit'?'腋下':site==='groin'?'鼠蹊':WOLF_LIMB[site];
-  const bleed=site==='neck'?'頸部':junc?side+part:part,frac=junc?pk(Object.values(WOLF_LIMB)):WOLF_LIMB[site];
-  const c={site,side,junc,part,bleed,frac,wound,wside,pelvis,seal:['hole','stab','tear'].includes(wound)};
-  c.chest=wside+'胸'+WOLF_WOUND[wound][0];c.mech=wound==='hole'?'槍傷':'槍傷、爆炸傷';
-  c.label=bleed+'大出血｜'+c.chest+'｜骨盆'+(pelvis==='ok'?'穩固':'不穩');c.key=site+(junc&&site!=='neck'?side:'')+'|'+wound+wside+'|'+pelvis;
+const WOLF_LIMB={armL:['左','上臂','前臂'],armR:['右','上臂','前臂'],legL:['左','大腿','小腿'],legR:['右','大腿','小腿']};
+const WOLF_T={hole:['彈孔','一個彈孔','槍傷',1],frag:['破片傷','幾處破片傷口','砲彈',1],stab:['穿刺傷','插著一根穿刺物','鈍器/穿刺物',1],tear:['撕裂傷','一道撕裂傷','砲彈',1],
+  abr:['擦傷','一片擦傷','摔傷',0],bruise:['瘀傷','一大片瘀傷','摔傷',0],burn:['燒燙傷','一片燒燙傷','燒燙傷',0]};
+const WOLF_MECH=['砲彈','鈍器/穿刺物','燒燙傷','摔傷','手榴彈','槍傷','土製炸彈','地雷','車禍','火箭彈','其他'];
+const wolfPk=a=>a[Math.floor(Math.random()*a.length)];
+function wolfLimb(key,type){const L=WOLF_LIMB[key],seg=wolfPk([L[1],L[2]]),name=L[0]+seg;
+  return {key,name,type,label:name+(type==='amp'?'斷肢':type==='open'?'開放性骨折':'閉鎖性骨折'),mech:type==='amp'?'砲彈':type==='open'?'槍傷':'摔傷'};}
+function wolfMakeCase(f){f=f||{};
+  const pats=['neck','pit','groin','armL','armR','legL','legR'];['neck','pit','groin'].forEach(j=>['armL','armR','legL','legR'].forEach(l=>pats.push(j+'+'+l)));
+  [['armL','armR'],['armL','legL'],['armL','legR'],['armR','legL'],['armR','legR'],['legL','legR']].forEach(p=>pats.push(p.join('+')));
+  let pat=f.pattern||wolfPk(pats);if(pat==='JL')pat=wolfPk(pats.filter(p=>/^(neck|pit|groin)\+/.test(p)));if(pat==='LL')pat=wolfPk(pats.filter(p=>/^(arm|leg)\w\+/.test(p)));
+  let J=null;const L=[];
+  for(const k of pat.split('+')){if(WOLF_LIMB[k])L.push(wolfLimb(k,wolfPk(['amp','open'])));
+    else{const side=wolfPk(['左','右']),part=k==='neck'?'頸部':k==='pit'?'腋下':'鼠蹊';J={site:k,side:k==='neck'?'':side,part,name:k==='neck'?'頸部':side+part};}}
+  const extra=L.length?null:wolfLimb(wolfPk(Object.keys(WOLF_LIMB)),wolfPk(['open','closed']));
+  /* 軀幹傷 1–2 處：胸、腹、背 */
+  const types=Object.keys(WOLF_T),mk=(loc,type,side)=>{side=loc==='abd'?'':(side||wolfPk(['左','右']));
+    return {loc,type,side,name:loc==='chest'?side+'胸':loc==='back'?side+'背':'腹部',seal:WOLF_T[type][3]&&loc!=='abd'};};
+  const torso=[];const r=Math.random();
+  if(f.wound)torso.push(mk('chest',f.wound));
+  if(!f.wound&&r<.45)torso.push(mk(wolfPk(['chest','abd','back']),wolfPk(types)));
+  else if(!f.wound&&r<.65){const s=wolfPk(['左','右']);torso.push(mk('chest','hole',s),mk('back','hole',s));}
+  else if(!f.wound){const locs=['chest','abd','back'].sort(()=>Math.random()-.5).slice(0,2);locs.forEach(l=>torso.push(mk(l,wolfPk(types))));}
+  const pelvis=f.pelvis||wolfPk(['ok','bad']);
+  const ms=new Set();if(J)ms.add('槍傷');L.forEach(l=>ms.add(l.mech));if(extra)ms.add(extra.mech);torso.forEach(t=>ms.add(WOLF_T[t.type][2]));
+  const mech=WOLF_MECH.filter(m=>ms.has(m));
+  const seal=torso.some(t=>t.seal),t0=torso[0];
+  const c={J,L,extra,torso,pelvis,mech,seal,junc:!!J,hasTQ:L.length>0,
+    /* 相容美術版舊欄位 */site:J?J.site:L[0].key,side:J?J.side:'',wound:{frag:'hole',abr:'bruise'}[t0.type]||t0.type,wside:t0.side||'左',frac:(L[0]||extra).name};
+  c.label=[J?J.name+'大出血':''].concat(L.map(l=>l.label+'大出血'),extra?[extra.label]:[],torso.map(t=>t.name+WOLF_T[t.type][0])).filter(Boolean).join('、')+'｜骨盆'+(pelvis==='ok'?'穩固':'不穩');
+  c.key=pat+'|'+L.map(l=>l.type).join('')+(extra?extra.type:'')+'|'+torso.map(t=>t.loc+t.type).join('+')+'|'+pelvis;
   return c;}
 function wolfCaseFromURL(){const m=location.search.match(/[?&]case=([^&#]+)/);if(!m)return null;const f={};
-  for(const t of decodeURIComponent(m[1]).split(',')){if(['neck','pit','groin','armL','armR','legL','legR'].includes(t))f.site=t;
-    else if(WOLF_WOUND[t])f.wound=t;else if(t==='ok'||t==='bad')f.pelvis=t;else if(t==='L'||t==='R')f.side=t==='L'?'左':'右';
-    else if(t==='cL'||t==='cR')f.wside=t==='cL'?'左':'右';}
+  for(const t of decodeURIComponent(m[1]).split(',')){if(/^(neck|pit|groin|armL|armR|legL|legR|JL|LL)$/.test(t))f.pattern=t;else if(WOLF_T[t])f.wound=t;else if(t==='ok'||t==='bad')f.pelvis=t;}
   return f;}
 const wolfFlip=s=>s.replace(/[左右]/g,x=>x==='左'?'右':'左');
+/* 掃血點選題（Q.ui='sweep'）：引擎的 showOptions 開頭呼叫 wolfCustomUI(Q,optsEl)，回傳 true 就不畫選項 */
+const WOLF_SWEEP={need:['neck','pitR','pitL','groinR','groinL','uaR','uaL','faR','faL','thR','thL','caR','caL'],
+  name:{head:'頭部',neck:'頸部',chest:'胸部',abd:'腹部',pelvis:'骨盆',pitR:'右腋下',pitL:'左腋下',groinR:'右鼠蹊',groinL:'左鼠蹊',uaR:'右上臂',uaL:'左上臂',faR:'右前臂',faL:'左前臂',thR:'右大腿',thL:'左大腿',caR:'右小腿',caL:'左小腿'}};
+function wolfCustomUI(Q,el){if(Q.ui!=='sweep')return false;
+  const S=[['head','circle',50,12,9],['neck','rect',45,21,10,7],['chest','rect',35,28,30,20],['abd','rect',37,48,26,14],['pelvis','rect',36,62,28,10],
+    ['pitR','circle',33,31,4.5],['pitL','circle',67,31,4.5],['groinR','circle',41,73,4.5],['groinL','circle',59,73,4.5],
+    ['uaR','rect',22,28,10,22],['uaL','rect',68,28,10,22],['faR','rect',18,51,10,22],['faL','rect',72,51,10,22],
+    ['thR','rect',37,77,12,24],['thL','rect',51,77,12,24],['caR','rect',37,102,12,24],['caL','rect',51,102,12,24]];
+  const order=[];el.innerHTML='';const box=document.createElement('div');box.className='sweep';
+  box.innerHTML='<p class="hint">點身體部位，依序標出掃血順序（再點一次可取消）。畫面左邊是傷患的右邊。</p>';
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 100 130');svg.setAttribute('class','sweep-svg');
+  const draw=()=>{svg.querySelectorAll('[data-k]').forEach(n=>{const i=order.indexOf(n.dataset.k);n.setAttribute('fill',i>=0?'#e0b33a':'#cdd4c4');});
+    svg.querySelectorAll('text.num').forEach(n=>n.remove());
+    order.forEach((k,i)=>{const s=S.find(x=>x[0]===k),t=document.createElementNS(ns,'text');t.setAttribute('class','num');
+      t.setAttribute('x',s[1]==='circle'?s[2]:s[2]+s[4]/2);t.setAttribute('y',(s[1]==='circle'?s[3]:s[3]+s[5]/2)+2.5);t.setAttribute('text-anchor','middle');t.setAttribute('font-size','7');t.setAttribute('font-weight','700');t.setAttribute('fill','#1d221c');t.setAttribute('pointer-events','none');t.textContent=i+1;svg.appendChild(t);});};
+  for(const s of S.slice(0,5).concat(S.slice(9),S.slice(5,9))){const n=document.createElementNS(ns,s[1]);n.dataset.k=s[0];n.setAttribute('stroke','#3a4330');n.setAttribute('stroke-width','.6');n.style.cursor='pointer';
+    if(s[1]==='circle'){n.setAttribute('cx',s[2]);n.setAttribute('cy',s[3]);n.setAttribute('r',s[4]);}else{n.setAttribute('x',s[2]);n.setAttribute('y',s[3]);n.setAttribute('width',s[4]);n.setAttribute('height',s[5]);n.setAttribute('rx',2);}
+    const tt=document.createElementNS(ns,'title');tt.textContent=WOLF_SWEEP.name[s[0]];n.appendChild(tt);
+    n.addEventListener('click',()=>{const i=order.indexOf(s[0]);if(i>=0)order.splice(i,1);else order.push(s[0]);draw();});svg.appendChild(n);}
+  draw();box.appendChild(svg);const b=document.createElement('button');b.type='button';b.className='btn';b.textContent='確認掃血順序';
+  b.onclick=()=>{const miss=WOLF_SWEEP.need.filter(k=>!order.includes(k)),extra=order.filter(k=>!WOLF_SWEEP.need.includes(k)&&k!=='chest');
+    const fail=Q.opts.find(o=>!o.ok),pass=Q.opts.find(o=>o.ok);
+    const seq='你的順序：'+order.map(k=>WOLF_SWEEP.name[k]).join('→')+'。';
+    pass.exp=miss.length?'掃血要掃到頸部、兩側腋下、兩側鼠蹊和四肢。':seq+'交界處和四肢都掃到了。'+(extra.length?extra.map(k=>WOLF_SWEEP.name[k]).join('、')+'不是掃血重點。':'');
+    fail.exp=(order.length?seq:'')+'漏掃：'+miss.map(k=>WOLF_SWEEP.name[k]).join('、')+'。';
+    b.disabled=true;svg.style.pointerEvents='none';pick(Q.opts.indexOf(miss.length?fail:pass));};
+  box.appendChild(b);el.appendChild(box);const ph=document.createElement('span');ph.hidden=true;el.appendChild(ph);return true;}
 function wolfBuildQS(C){
   const B=no=>JSON.parse(JSON.stringify(QS_BASE.find(q=>q.no===no))),out=[],add=q=>out.push(q);
-  const ok=q=>q.opts.find(o=>o.ok),bad=q=>q.opts.filter(o=>!o.ok);
-  const other=C.wside==='左'?'右':'左',pelvOK=C.pelvis==='ok';
-  /* 已做處置清單（回報、重新評估共用） */
-  const done=[];if(!C.junc)done.push('止血帶');if(C.junc)done.push('填塞');
-  const doneMove=done.slice();if(C.seal)doneMove.push('胸封');
-  const T=done.concat(['鼻咽']);if(C.seal)T.push('胸封');if(C.wound==='stab')T.push('固定穿刺物');if(C.seal)T.push('針刺減壓');
-  const Inj=[C.chest,C.frac+'開放性骨折'];if(C.junc)Inj.push(C.bleed+'出血');
-  const Iok=Inj.join('、'),Ibad=wolfFlip(Iok);
+  const ok=q=>q.opts.find(o=>o.ok),bad=q=>q.opts.filter(o=>!o.ok),pelvOK=C.pelvis==='ok',J=C.J,L=C.L;
+  const front=C.torso.filter(t=>t.loc!=='back'),back=C.torso.filter(t=>t.loc==='back');
+  const openL=L.filter(l=>l.type==='open'),ampL=L.filter(l=>l.type==='amp');
+  /* 已做處置 */
+  const doneMove=[];if(C.hasTQ)doneMove.push('止血帶');if(J)doneMove.push('填塞');if(C.seal)doneMove.push('胸封');
+  const T=[];if(C.hasTQ)T.push('止血帶');if(J)T.push('填塞');T.push('鼻咽');if(C.seal)T.push('胸封');if(C.torso.some(t=>t.type==='stab'))T.push('固定穿刺物');
+  if(C.torso.some(t=>t.loc==='abd'&&WOLF_T[t.type][3]&&t.type!=='stab'))T.push('腹部紗布覆蓋');if(C.seal)T.push('針刺減壓');
+  const tName=t=>t.name+WOLF_T[t.type][0];
+  const Ic=(J?[J.name+'出血']:[]).concat(L.map(l=>l.name+'大出血'),C.torso.map(tName));   /* C 結束：四肢只知道大出血 */
+  const If=C.torso.map(tName).concat(L.map(l=>l.label),C.extra?[C.extra.label]:[],J?[J.name+'出血']:[]);   /* TACEVAC：全部傷情 */
+  const Lb=L.map(l=>l.label).join('、'),Ln=L.map(l=>l.name).join('、');
   add(B(1));add(B(2));
   /* #4 CUF 接近傷患 */
-  {const q=B(4);if(C.junc){q.sit='三問都不行。警戒掩護下你接近傷患，發現他'+C.bleed+'中彈，大量噴血。';
-      q.moan=C.site==='neck'?'脖子……好痛……':C.site==='pit'?'手臂下面……好痛……':'大腿根……好痛……';
-      q.pt='敵火下交界處（頸部、腋下、鼠蹊）大出血：快速撤離到掩體後方再處置。';
-      q.opts=[{t:'綁上又高又緊的止血帶',ok:0,anim:'tqJ',exp:C.part+'是交界處，止血帶綁不住，在敵火下只會耽誤時間。'},
+  {const q=B(4),pre='三問都不行。警戒掩護下你接近傷患，發現他';
+    q.moan=J?(J.site==='neck'?'脖子……好痛……':J.site==='pit'?'手臂下面……好痛……':'大腿根……好痛……'):/腿/.test(L[0].name)?'腳……好痛……':'手……好痛……';
+    if(J&&!L.length){q.sit=pre+J.name+'中彈，大量噴血。';q.pt='敵火下交界處（頸部、腋下、鼠蹊）大出血：快速撤離到掩體後方再處置。';
+      q.opts=[{t:'綁上又高又緊的止血帶',ok:0,anim:'tqJ',exp:J.part+'是交界處，止血帶綁不住，在敵火下只會耽誤時間。'},
         {t:'原地填塞止血紗布',ok:0,anim:'pack',exp:'敵火下填塞太花時間，你和傷患都暴露在敵火下。'},
         {t:'快速撤離到掩體後方再處置',ok:1,anim:'dragJ',exp:'交界處出血綁不了止血帶，敵火下先快速撤離到掩體後方再處置。'}];}
-    else{q.sit='三問都不行。警戒掩護下你接近傷患，發現他'+C.frac+'開放性骨折，大量噴血。';
-      q.moan=/腿/.test(C.frac)?'腳……好痛……':'手……好痛……';
-      q.pt='敵火下四肢大出血：1 分鐘內綁上又高又緊的止血帶。';ok(q).t='1 分鐘內綁上又高又緊的止血帶';}
+    else if(J){q.sit=pre+J.name+'中彈、'+Lb+'，兩處大量噴血。';q.pt='敵火下交界處＋四肢大出血：副手直接加壓交界處，你綁四肢止血帶，再快速撤離。';
+      q.opts=[{t:'副手加壓'+J.part+'，我綁'+L[0].name+'止血帶',ok:1,anim:'tq',exp:'交界處綁不了止血帶，請副手直接加壓；你在'+L[0].name+'綁上又高又緊的止血帶，再快速撤離。'},
+        {t:'兩處都先不管，直接撤離',ok:0,anim:'dragBleed',exp:L[0].name+'大出血可以用止血帶止住，不處理就撤離會一路失血。'},
+        {t:'先填塞'+J.part,ok:0,anim:'pack',exp:'敵火下填塞太花時間，'+L[0].name+'也一直在噴血。'}];}
+    else if(L.length>1){q.sit=pre+Lb+'，兩處大量噴血。';q.pt='敵火下兩處四肢大出血：和副手分工，1 分鐘內各綁一條又高又緊的止血帶。';
+      q.opts=[{t:'副手綁一肢，我綁另一肢',ok:1,anim:'tq',exp:'副手用傷患的止血帶綁一肢，你用 CLS 包的止血帶綁另一肢，1 分鐘內又高又緊。'},
+        {t:'我一個人先綁一肢，再綁另一肢',ok:0,anim:'press',exp:'一個人輪流綁太慢，另一肢一直在噴血；要和副手分工同時綁。'},
+        {t:'先拖到掩蔽再說',ok:0,anim:'dragBleed',exp:'大出血拖到掩蔽前就可能失血過多。'}];}
+    else{q.sit=pre+Lb+'，大量噴血。';q.pt='敵火下四肢大出血：1 分鐘內綁上又高又緊的止血帶。';ok(q).t='1 分鐘內綁上又高又緊的止血帶';}
     add(q);}
-  if(!C.junc)add(B(5));
-  /* TFC：四肢那局先重新評估止血帶；交界處那局直接處置大出血 */
-  if(!C.junc)add(B(6));
-  {let q;
-    if(C.site==='neck')q={no:7,phase:TFC,title:'M 大出血',sit:'已撤到掩體後方並建立警戒，傷患頸部還在大量出血。',q:'你該？',pt:'頸部大出血：直接用傷患的止血紗布填塞。',opts:[
-      {t:'直接用傷患的止血紗布填塞',ok:1,r:'填塞止血紗布，出血減緩',exp:'頸部傷口看得到，直接用傷患的止血紗布填塞，爭取時間。'},
-      {t:'用傷患的止血帶綁頸部',ok:0,r:'頸部不能綁止血帶！',d:'bleed dim',exp:'頸部是交界處，止血帶綁不住，還會壓迫呼吸道。'},
-      {t:'用自己的止血紗布填塞',ok:0,r:'等你受傷，就沒得用了',exp:'自己的裝備是要拿來救自己的。'}]};
-    else if(C.junc)q={no:7,phase:TFC,title:'M 大出血',sit:'已撤到掩體後方並建立警戒，傷患'+C.bleed+'的衣服被血浸濕，還在出血。',q:'你該？',pt:'腋下、鼠蹊大出血：先剪開暴露傷情，再用傷患的止血紗布填塞。',opts:[
-      {t:'剪開衣物，用傷患止血紗布填塞',ok:1,r:'暴露傷口，填塞止血紗布',exp:'先用剪刀暴露傷情、看清傷口，再用傷患的止血紗布填塞。'},
-      {t:'隔著衣服直接塞紗布',ok:0,r:'看不到傷口，塞不到出血點！',d:'bleed dim',exp:'沒暴露傷情就看不到傷口，填塞不到出血點。'},
-      {t:'用傷患的止血帶綁'+C.part,ok:0,r:C.part+'綁不住，還在出血！',d:'bleed dim',exp:C.part+'是交界處，止血帶綁不住。'}]};
-    else q={no:7,phase:TFC,title:'M 大出血',sit:'全身掃血，頸部、腋下、鼠蹊都沒有出血；'+C.frac+'的止血帶是隔著衣服綁的。',q:'你該？',pt:'TFC 四肢大出血：暴露傷情，止血帶綁在傷口上方 5–8 公分。',opts:[
+  if(L.length){add(B(5));add(B(6));}
+  /* #6.5 掃血點選 */
+  add({no:6.5,phase:TFC,title:'M 掃血',ui:'sweep',sit:(L.length?'止血帶確認有效。':'已撤到掩體後方並建立警戒。')+'開始全身掃血。',q:'依序點出要掃血的部位，點完按確認。',pt:'掃血：頸部、兩側腋下、兩側鼠蹊（交界處），再到四肢；前胸、後背也可以在 R 檢查。',opts:[
+    {t:'交界處和四肢都掃到了',ok:1,r:'掃血完成',exp:''},{t:'掃血有漏',ok:0,r:'漏掃了！',d:'bleed dim',exp:''}]});
+  /* 四肢：斷肢不置換；開放性骨折改綁 5–8 公分＋原止血帶處理 */
+  if(ampL.length)add({no:6.6,phase:TFC,title:'M 斷肢',sit:ampL.map(l=>l.name).join('、')+'斷肢，CUF 綁的止血帶有效、沒有滲血。',q:'你該？',pt:'截肢傷不可嘗試止血帶置換。',opts:[
+      {t:'維持原止血帶，不做置換',ok:1,r:'止血帶有效，寫上時間',exp:'截肢傷不可嘗試止血帶置換，確認有效、記錄時間即可。'},
+      {t:'改綁傷口上方 5–8 公分',ok:0,r:'截肢傷不能置換！',d:'bleed dim',exp:'截肢傷不可嘗試止血帶置換。'},
+      {t:'鬆開止血帶看還會不會流血',ok:0,r:'一鬆開又大量出血！',d:'bleed dim',exp:'止血帶不可定期放鬆，截肢傷一鬆就大量出血。'}]});
+  if(openL.length){const nm=openL.map(l=>l.name).join('、');
+    add({no:6.7,phase:TFC,title:'M 止血帶置換',sit:nm+'開放性骨折，CUF 的止血帶是隔著衣服綁的。',q:'你該？',pt:'TFC 四肢大出血：暴露傷情，止血帶綁在傷口上方 5–8 公分。',opts:[
       {t:'暴露傷口，上方5–8公分綁止血帶',ok:1,r:'CLS 包止血帶綁好',exp:'先暴露傷情看清傷口，再拿 CLS 包的止血帶綁在傷口上方 5–8 公分。'},
       {t:'隔著衣服在傷口上方再綁一條',ok:0,r:'看不到傷口在哪！',d:'bleed dim',exp:'要先暴露傷情，才知道傷口在哪、止血帶綁在哪。'},
-      {t:'拿自己的止血帶來綁',ok:0,r:'等你受傷，就沒得用了',exp:'自己的止血帶要留著救自己，用 CLS 包的。'}]};
-    add(q);}
-  if(C.junc){const q=B(8);q.sit=C.part+'填塞完畢。';add(q);}
+      {t:'拿自己的止血帶來綁',ok:0,r:'等你受傷，就沒得用了',exp:'自己的止血帶要留著救自己，用 CLS 包的。'}]});
+    add({no:6.8,phase:TFC,title:'原本的止血帶',sit:'新止血帶已綁在傷口上方 5–8 公分並收緊，出血停止。',q:'CUF 綁的那條怎麼處理？',pt:'止血帶置換：原止血帶緩慢放鬆（超過 1 分鐘），下滑到新止血帶上方，部分收緊固定。',opts:[
+      {t:'緩慢放鬆，下滑到新止血帶上方',ok:1,r:'原止血帶下滑並固定',exp:'緩慢放鬆超過 1 分鐘並觀察出血，再下滑到新止血帶上方、部分收緊固定。'},
+      {t:'直接拆掉丟掉',ok:0,r:'再出血時來不及補救',d:'bleed dim',exp:'原止血帶要留在肢體上，再出血時可以馬上收緊。'},
+      {t:'兩條都保持綁緊',ok:0,r:'高位止血帶壓傷健康組織',d:'dim',exp:'置換就是為了避免止血帶綁太高傷到健康組織，原止血帶要放鬆下滑。'}]});}
+  /* 交界處填塞 */
+  if(J){const s0=(L.length?'掃血發現':'掃血發現')+J.name;
+    if(J.site==='neck')add({no:7,phase:TFC,title:'M 大出血',sit:s0+'還在大量出血。',q:'你該？',pt:'頸部大出血：直接用傷患的止血紗布填塞。',opts:[
+      {t:'直接用傷患的止血紗布填塞',ok:1,r:'填塞止血紗布，出血減緩',exp:'頸部傷口看得到，直接用傷患的止血紗布填塞，爭取時間。'},
+      {t:'用傷患的止血帶綁頸部',ok:0,r:'頸部不能綁止血帶！',d:'bleed dim',exp:'頸部是交界處，止血帶綁不住，還會壓迫呼吸道。'},
+      {t:'用自己的止血紗布填塞',ok:0,r:'等你受傷，就沒得用了',exp:'自己的裝備是要拿來救自己的。'}]});
+    else add({no:7,phase:TFC,title:'M 大出血',sit:s0+'的衣服被血浸濕，還在出血。',q:'你該？',pt:'腋下、鼠蹊大出血：先剪開暴露傷情，再用傷患的止血紗布填塞。',opts:[
+      {t:'剪開衣物，用傷患止血紗布填塞',ok:1,r:'暴露傷口，填塞止血紗布',exp:'先用剪刀暴露傷情、看清傷口，再用傷患的止血紗布填塞。'},
+      {t:'隔著衣服直接塞紗布',ok:0,r:'看不到傷口，塞不到出血點！',d:'bleed dim',exp:'沒暴露傷情就看不到傷口，填塞不到出血點。'},
+      {t:'用傷患的止血帶綁'+J.part,ok:0,r:J.part+'綁不住，還在出血！',d:'bleed dim',exp:J.part+'是交界處，止血帶綁不住。'}]});
+    const q=B(8);q.sit=J.part+'填塞完畢。';add(q);}
   add(B(9));add(B(10));
-  /* #11 R：胸口傷型 5 選 1 */
-  {const q=B(11);q.sit='沒有禁忌症，已置入鼻咽。卸背心、暴露胸腹後，發現'+C.wside+'胸'+WOLF_WOUND[C.wound][1]+'。';
-    if(C.wound==='stab'){q.pt='胸部穿刺物：先貼胸封，再用紗布繃帶捲固定，不可拔出。';q.opts=[
+  /* R：軀幹傷 */
+  const desc=t=>t.name+WOLF_T[t.type][1];
+  function woundQ(t,no,sit){const open=WOLF_T[t.type][3],nm=WOLF_T[t.type][0];let pt,opts;
+    if(t.type==='burn'){pt='燒燙傷：先記錄在傷票，等 W 再處置。';opts=[
+      {t:'記錄在傷票上',ok:1,r:'副手記在傷票上',d:'card',exp:'燒燙傷不會馬上致命，先記錄傷票，等 W 再處置。'},
+      {t:'立刻用水沖洗降溫',ok:0,r:'拖慢流程，還會失溫',d:'shiver dim',exp:'現在先處理會致命的問題；燒燙傷記錄傷票，W 再處置。'},
+      {t:'貼胸封，防開放性氣胸',ok:0,r:'燒燙傷用不上胸封',d:'dim',exp:'燒燙傷不是開放性傷口，不需要胸封。'}];}
+    else if(!open){pt=nm+'：沒有開放性傷口，記錄在傷票。';opts=[
+      {t:'記錄在傷票上',ok:1,r:'副手記在傷票上',d:'card',exp:nm+'沒有開放性傷口，記錄在傷票，後送人員才知道。'},
+      {t:'貼胸封，防開放性氣胸',ok:0,r:'沒有開放傷口，胸封用不上',d:'dim',exp:nm+'沒有開放性傷口，不需要胸封。'},
+      t.loc==='abd'?{t:'紗布加壓包紮',ok:0,r:'沒有傷口，不用包紮',d:'dim',exp:nm+'沒有開放性傷口，記錄傷票即可。'}
+        :{t:'針刺減壓，防張力性氣胸',ok:0,r:'還沒有張力性氣胸徵象',d:'dim',exp:'沒有張力性氣胸徵象，不能針刺減壓。'}];}
+    else if(t.type==='stab'&&t.loc==='abd'){pt='腹部穿刺物：用紗布繃帶捲固定，不可拔出。';opts=[
+      {t:'紗布繃帶捲固定，不可拔出',ok:1,r:'穿刺物固定好',d:'bandage',exp:'穿刺物可能壓住血管，固定好、不可拔出。'},
+      {t:'拔出穿刺物，再包紮',ok:0,r:'一拔出就大量出血！',d:'bleed dim',exp:'穿刺物可能壓住血管，拔出會大出血。'},
+      {t:'貼胸封',ok:0,r:'腹部用不上胸封',d:'dim',exp:'胸封用在胸部和背部，腹部穿刺物要固定。'}];}
+    else if(t.loc==='abd'){pt='腹部開放性傷口：紗布覆蓋包紮。';opts=[
+      {t:'紗布覆蓋傷口包紮',ok:1,r:'紗布覆蓋好',d:'bandage',exp:'腹部開放性傷口用紗布覆蓋包紮。'},
+      {t:'貼胸封，防開放性氣胸',ok:0,r:'腹部用不上胸封',d:'dim',exp:'胸封用在胸部和背部，腹部傷口用紗布覆蓋包紮。'},
+      {t:'手指伸進去檢查深度',ok:0,r:'傷口更容易感染出血！',d:'bleed dim',exp:'不可探查傷口，紗布覆蓋包紮即可。'}];}
+    else if(t.type==='stab'){pt='胸背穿刺物：先貼胸封，再用紗布繃帶捲固定，不可拔出。';opts=[
       {t:'貼胸封，紗布繃帶捲固定',ok:1,r:'胸封＋固定穿刺物',d:'seal',exp:'先貼胸封封住傷口，再用紗布繃帶捲固定穿刺物，不可拔出。'},
       {t:'拔出穿刺物，再貼胸封',ok:0,r:'一拔出就大量出血！',d:'bleed dim',exp:'穿刺物可能壓住血管，拔出會大出血，要固定、不可拔。'},
-      {t:'只用紗布繃帶捲固定',ok:0,r:'空氣從傷口進出！',d:'dim',exp:'胸部開放性傷口要先貼胸封，再固定穿刺物。'}];}
-    else if(C.wound==='tear'){q.pt='胸部撕裂傷：一樣貼胸封。';q.opts=[ok(q),bad(q)[1],
-      {t:'用紙膠把傷口貼合',ok:0,r:'空氣還是從傷口進出！',d:'dim',exp:'紙膠封不住胸部傷口，要貼胸封。'}];}
-    else if(C.wound==='bruise'){q.pt='胸部瘀傷：沒有開放性傷口，記錄在傷票。';q.opts=[
-      {t:'記錄在傷票上',ok:1,r:'副手記在傷票上',d:'card',exp:'瘀傷沒有開放性傷口，記錄在傷票，後送人員才知道。'},
-      {t:'貼胸封，防開放性氣胸',ok:0,r:'沒有傷口，胸封用不上',d:'dim',exp:'瘀傷沒有開放性傷口，不需要胸封。'},
-      {t:'針刺減壓，防張力性氣胸',ok:0,r:'還沒有張力性氣胸徵象',d:'dim',exp:'沒有張力性氣胸徵象，不能針刺減壓。'}];}
-    else if(C.wound==='burn'){q.pt='胸部燒燙傷：先記錄傷票，W 時再處置。';q.opts=[
-      {t:'記錄傷票，W 時再處置',ok:1,r:'副手記在傷票上',d:'card',exp:'燒燙傷不會馬上致命，先記錄傷票，等 W 再處置。'},
-      {t:'立刻用水沖洗降溫',ok:0,r:'拖慢流程，還會失溫',d:'shiver dim',exp:'R 階段先處理會致命的問題；燒燙傷記錄傷票，W 再處置。'},
-      {t:'貼胸封，防開放性氣胸',ok:0,r:'燒燙傷用不上胸封',d:'dim',exp:'燒燙傷不是開放性傷口，不需要胸封。'}];}
-    add(q);}
-  /* #12 骨盆＋新增 12.1 */
+      {t:'只用紗布繃帶捲固定',ok:0,r:'空氣從傷口進出！',d:'dim',exp:'胸背開放性傷口要先貼胸封，再固定穿刺物。'}];}
+    else{pt='胸背開放性傷口（'+nm+'）：貼胸封。';opts=[
+      {t:'貼胸封，防開放性氣胸',ok:1,r:'貼上胸封',d:'seal',exp:'胸背開放性傷口要貼胸封。'},
+      {t:'蓋紗布，防傷口感染',ok:0,r:'空氣還是從傷口進出！',d:'dim',exp:'紗布無法封住胸背傷口。'},
+      t.type==='tear'?{t:'用紙膠把傷口貼合',ok:0,r:'空氣還是從傷口進出！',d:'dim',exp:'紙膠封不住胸背傷口，要貼胸封。'}
+       :t.type==='frag'?{t:'先把破片挖出來',ok:0,r:'挖不到，還更出血！',d:'bleed dim',exp:'不要挖破片，直接貼胸封。'}
+       :{t:'針刺減壓，防張力性氣胸',ok:0,r:'還沒有張力性氣胸徵象',d:'dim',exp:'目前是開放性傷口，要先貼胸封。'}];}
+    return {no,phase:TFC,title:'R 呼吸',sit,q:'你會？',pt,opts};}
+  if(front.length){front.forEach((t,i)=>add(woundQ(t,i?11.1:11,(i?'繼續檢查胸腹，又發現':'沒有禁忌症，已置入鼻咽。卸背心、暴露胸腹後，發現')+desc(t)+'。')));}
+  else add({no:11,phase:TFC,title:'R 呼吸',sit:'沒有禁忌症，已置入鼻咽。卸背心、暴露胸腹，前面沒有看到傷口。',q:'接下來？',pt:'看不到傷口也要做完虎爪檢查，背部之後也要查。',opts:[
+      {t:'做虎爪檢查',ok:1,r:'依序虎爪檢查',exp:'看不到傷口也要用虎爪檢查摸過胸腹。'},
+      {t:'先貼胸封預防',ok:0,r:'沒有傷口，胸封用不上',d:'dim',exp:'沒有開放性傷口不需要胸封。'},
+      {t:'沒傷口就跳過 R',ok:0,r:'背部的傷還沒查！',d:'backhole dim',exp:'還要做虎爪、查骨盆和背部。'}]});
+  /* 骨盆、背部 */
   {const q=B(12);ok(q).r=pelvOK?'骨盆穩固':'骨盆不穩！';add(q);}
   add(pelvOK?{no:12.1,phase:TFC,title:'骨盆穩固',sit:'壓骨盆兩側，骨盆穩固、沒有晃動。',q:'你要？',pt:'骨盆穩固：記錄在傷票即可。',opts:[
       {t:'記錄傷票，繼續檢查',ok:1,r:'副手記在傷票上',d:'card',exp:'骨盆穩固沒有太大問題，記錄在傷票即可。'},
       {t:'懷疑骨盆內大出血',ok:0,r:'骨盆是穩的',d:'dim',exp:'骨盆穩固，不用懷疑骨盆出血，記錄傷票即可。'},
-      {t:'沒事就不用記錄',ok:0,r:'沒記錄，後面的人不知道',d:'dim',exp:'骨盆穩固也要記錄在傷票，後送人員才知道查過了。'}]}
+      {t:'晃大力一點，確認真的穩固',ok:0,r:'用力搖晃，骨盆再出血！',d:'bleed dim',exp:'不可用力搖晃骨盆，萬一有骨折會造成更多出血。'}]}
     :{no:12.1,phase:TFC,title:'骨盆不穩',sit:'壓骨盆兩側，骨盆不穩、會晃動。',q:'你要懷疑什麼？',pt:'骨盆不穩：懷疑大出血，骨盆受損出血量相當可觀。',opts:[
       {t:'懷疑骨盆內大出血',ok:1,r:'懷疑大出血！',exp:'骨盆受損出血量相當可觀，骨盆不穩就要懷疑大出血。'},
       {t:'只是骨折，不會大量出血',ok:0,r:'骨盆出血量很大！',d:'dim',exp:'骨盆受損出血量相當可觀，要懷疑大出血。'},
       {t:'只是扭傷，記錄就好',ok:0,r:'骨盆出血量很大！',d:'dim',exp:'骨盆不穩是嚴重傷，出血量相當可觀，要懷疑大出血。'}]});
-  /* #13 包紮填塞（交界處那局才有） */
-  {const pre=pelvOK?'骨盆穩固，扶成坐姿、查完背部，':'骨盆不穩，查完背部，';
-    if(C.site==='pit'){const q=B(13);q.sit=pre+'準備包紮'+C.bleed+'填塞。';add(q);}
-    else if(C.site==='neck')add({no:13,phase:TFC,title:'包紮頸部',sit:pre+'準備包紮頸部填塞。',q:'你該？',pt:'頸部包紮：滿 3 分鐘＋繞對側腋下，不可環繞頸部。',opts:[
+  {const r=back.length?'背部發現傷口！':'背部檢查完畢';
+    add(pelvOK?{no:12.2,phase:TFC,title:'檢查背部',sit:'骨盆穩固，接著要檢查背部。',q:'你要？',pt:'骨盆穩固：扶成坐姿檢查背部；骨盆不穩：側翻檢查背部。',opts:[
+      {t:'扶成坐姿，檢查背部傷情',ok:1,r:'扶坐，'+r,exp:'骨盆穩固，扶成坐姿就能檢查背部。'},
+      {t:'不查背部，直接往下',ok:0,r:'背部傷口漏掉了！',d:'backhole dim',exp:'背部可能有傷口，一定要檢查。'},
+      {t:'讓傷患自己站起來',ok:0,r:'傷患站不穩又倒下',d:'dim',exp:'傷患大量失血，不能讓他自己站，扶成坐姿檢查即可。'}]}
+    :{no:12.2,phase:TFC,title:'檢查背部',sit:'骨盆不穩，接著要檢查背部。',q:'你要？',pt:'骨盆穩固：扶成坐姿檢查背部；骨盆不穩：側翻檢查背部。',opts:[
+      {t:'用側翻方式檢查背部傷情',ok:1,r:'側翻，'+r,d:'roll',exp:'骨盆不穩不能扶坐，用側翻方式檢查背部。'},
+      {t:'扶成坐姿，檢查背部傷情',ok:0,r:'骨盆受壓，出血更多！',d:'bleed dim',exp:'骨盆不穩時扶坐會壓迫骨盆，要用側翻。'},
+      {t:'不查背部，直接往下',ok:0,r:'背部傷口漏掉了！',d:'backhole dim',exp:'背部可能有傷口，一定要檢查。'}]});}
+  back.forEach((t,i)=>{const thru=C.torso.some(x=>x.loc==='chest'&&x.type==='hole'&&x.side===t.side)&&t.type==='hole';
+    add(woundQ(t,12.3+i/10,'檢查背部，發現'+desc(t)+(thru?'，和前胸的彈孔像是子彈貫穿。':'。')));});
+  /* #13 包紮填塞 */
+  if(J){const pre='背部檢查完，';
+    if(J.site==='pit'){const q=B(13);q.sit=pre+'準備包紮'+J.name+'填塞。';add(q);}
+    else if(J.site==='neck')add({no:13,phase:TFC,title:'包紮頸部',sit:pre+'準備包紮頸部填塞。',q:'你該？',pt:'頸部包紮：滿 3 分鐘＋繞對側腋下，不可環繞頸部。',opts:[
       {t:'滿 3 分鐘，繞對側腋下包紮',ok:1,r:'繞對側腋下，確實加壓',d:'bandage',exp:'加壓滿 3 分鐘再包紮；繞對側腋下，加壓又不壓迫呼吸道。'},
       {t:'繞頸部一圈包紮',ok:0,r:'壓迫呼吸道了！',d:'dim',exp:'不可環繞頸部，會壓迫呼吸道。'},
       {t:'直接開始包紮',ok:0,r:'還沒滿 3 分鐘，又滲血了',d:'bleed dim',exp:'加壓未滿 3 分鐘，血塊還沒形成。'}]});
-    else if(C.site==='groin')add({no:13,phase:TFC,title:'包紮鼠蹊',sit:pre+'準備包紮'+C.bleed+'填塞。',q:'你該？',pt:'鼠蹊包紮：滿 3 分鐘＋繞腰和大腿人字形包紮。',opts:[
-      {t:'滿 3 分鐘，人字形包紮',ok:1,r:'人字形，確實加壓',d:'bandage',exp:'加壓滿 3 分鐘再包紮；繞腰和大腿做人字形，確實加壓鼠蹊。'},
-      {t:'只繞大腿一圈包紮',ok:0,r:'鼠蹊沒有確實加壓',d:'dim',exp:'只繞大腿壓不到鼠蹊，要繞腰和大腿做人字形。'},
-      {t:'直接開始包紮',ok:0,r:'還沒滿 3 分鐘，又滲血了',d:'bleed dim',exp:'加壓未滿 3 分鐘，血塊還沒形成。'}]});}
+    else add({no:13,phase:TFC,title:'包紮鼠蹊',sit:pre+'準備包紮'+J.name+'填塞。',q:'你該？',pt:'鼠蹊包紮：滿 3 分鐘後使用 PDD 加壓。',opts:[
+      {t:'滿 3 分鐘，使用 PDD 加壓',ok:1,r:'PDD 確實加壓',d:'bandage',exp:'加壓滿 3 分鐘後，使用 PDD 加壓鼠蹊。'},
+      {t:'只繞大腿一圈包紮',ok:0,r:'鼠蹊沒有確實加壓',d:'dim',exp:'只繞大腿壓不到鼠蹊，要使用 PDD 加壓。'},
+      {t:'滿 3 分鐘，倒三角形包紮',ok:0,r:'鼠蹊沒有確實加壓',d:'dim',exp:'倒三角形包紮壓不實鼠蹊，要使用 PDD 加壓。'}]});}
   /* #14 上擔架重新評估 */
-  {const q=B(14),o=ok(q),b=bad(q);o.r=doneMove.join('、')+'都還在';o.exp='移動過傷患，'+doneMove.join('、')+'都可能鬆脫。';
-    b[0].r=C.seal?'胸封移位了，沒發現！':doneMove[0]+'鬆了，沒發現！';b[1].r=doneMove[0]+'鬆了，沒發現！';add(q);}
+  {const q=B(14),o=ok(q),b=bad(q),dm=doneMove.length?doneMove:['包紮'];o.r=dm.join('、')+'都還在';o.exp='移動過傷患，'+dm.join('、')+'都可能鬆脫。';
+    b[0].r=C.seal?'胸封移位了，沒發現！':dm[0]+'鬆了，沒發現！';b[1].r=dm[0]+'鬆了，沒發現！';add(q);}
   /* #15、16 張力性氣胸（有貼胸封才出） */
-  if(C.seal){for(const n of [15,16]){const q=B(n);q.sit=q.sit.replace('左胸沒有起伏，只有右胸有',C.wside+'胸沒有起伏，只有'+other+'胸有');add(q);}}
+  if(C.seal){const s=C.torso.find(t=>t.seal).side,o2=s==='左'?'右':'左';
+    for(const n of [15,16]){const q=B(n);q.sit=q.sit.replace('左胸沒有起伏，只有右胸有',s+'胸沒有起伏，只有'+o2+'胸有');add(q);}}
   else add({no:15,phase:TFC,title:'呼吸起伏',sit:'評估呼吸起伏，兩側胸部起伏一致。',q:'接下來？',pt:'起伏一致 → 評估呼吸次數。',opts:[
       {t:'評估呼吸次數',ok:1,r:'數呼吸次數',exp:'兩側起伏一致，接著評估呼吸次數。'},
       {t:'針刺減壓',ok:0,r:'沒有張力性氣胸徵象',d:'dim',exp:'起伏一致，沒有張力性氣胸徵象，不能針刺減壓。'},
-      {t:'補貼一片胸封',ok:0,r:'沒有開放性傷口',d:'dim',exp:'沒有開放性胸部傷口，不需要胸封。'}]});
+      {t:'補貼一片胸封',ok:0,r:'沒有需要胸封的傷口',d:'dim',exp:'沒有胸背開放性傷口，不需要胸封。'}]});
   add(B(17));add(B(18));add(B(19.1));add(B(19.2));add(B(19.3));
-  /* MIST 跟著傷患改 */
-  {const q=B(19.4);q.opts=[{t:'M：'+C.mech,ok:1,r:'M：'+C.mech,exp:'9-Line 報完，接著依 MIST 先報 M 受傷機轉。'},
-      {t:'M：'+Inj.slice(0,2).join('、'),ok:0,r:'那是 I，不是 M',exp:'這是 I 已知傷情；M 是受傷機轉。'},bad(q)[1]];add(q);}
-  {const q=B(19.5);q.opts=[{t:'I：'+Ibad,ok:0,r:'左右報反了！',exp:'要以傷患的左右為準。'},
-      {t:'T：'+T.slice(0,3).join('、'),ok:0,r:'順序錯了，先報 I',exp:'MIST 要依序報，接著是 I。'},
-      {t:'I：'+Iok,ok:1,r:'I：已知傷情',exp:'接著報 I 已知傷情，先說位置再說型態。',s:'I：……'}];add(q);}
+  /* C 結束 MIST */
+  const M=C.mech.join('、');
+  {const q=B(19.4);q.opts=[{t:'M：'+M,ok:1,r:'M：受傷機轉',exp:'9-Line 報完，接著依 MIST 先報 M 受傷機轉。'},
+      {t:'M：'+Ic.slice(0,2).join('、'),ok:0,r:'那是 I，不是 M',exp:'這是 I 已知傷情；M 是受傷機轉。'},bad(q)[1]];add(q);}
+  {const q=B(19.5),okT='I：'+Ic.join('、'),cands=[];
+    if(L.length)cands.push(['I：'+Ic.map(x=>{const l=L.find(l=>x===l.name+'大出血');return l?l.label:x;}).join('、'),'還沒查四肢傷口！','C 結束還沒到 WS，只知道四肢大出血，還不知道是什麼傷。']);
+    if(wolfFlip(okT)!==okT)cands.push(['I：'+wolfFlip(Ic.join('、')),'左右報反了！','要以傷患的左右為準。']);
+    if(Ic.length>1)cands.push(['I：'+Ic.slice(0,-1).join('、'),'漏報了'+Ic[Ic.length-1]+'！','已知傷情都要報。']);
+    q.pt='C 結束回報 I：四肢還沒到 WS，只報「大出血」；其他已知傷情都要報。';
+    q.opts=[{t:okT,ok:1,r:'I：已知傷情',exp:'接著報 I 已知傷情；四肢現在只知道大出血。',s:'I：……'}].concat(cands.slice(0,2).map(c=>({t:c[0],ok:0,r:c[1],exp:c[2]})));
+    if(q.opts.length<3)q.opts.push({t:'T：'+T.slice(0,3).join('、'),ok:0,r:'順序錯了，先報 I',exp:'MIST 要依序報，接著是 I。'});add(q);}
   {const q=B(19.6);q.opts.find(o=>/^T：/.test(o.t)).t='T：'+T.slice(0,3).join('、');add(q);}
-  {const q=B(19.7),note='疑似休克、骨盆'+(pelvOK?'穩固':'不穩');q.pt=q.pt;q.opts=[
+  {const q=B(19.7),note='疑似休克、骨盆'+(pelvOK?'穩固':'不穩');q.opts=[
       {t:'T：'+T.slice(0,3).join('、')+'，確定休克',ok:0,r:'要說「疑似休克」',exp:'沒有設備能確定，一定要說「疑似休克」。'},
       {t:'T：'+T.join('、')+'，'+note,ok:1,r:'T：已做處置＋備註',exp:'T 回報已做處置；'+note+'寫在傷票備註一起回報。',s:'T：……'},
       {t:'T：'+T.slice(0,3).join('、')+'、保溫毯',ok:0,r:'保溫毯還沒做',exp:'保溫毯在 H 才做，沒做的處置不能報。'}];add(q);}
   add(B(21));add(B(22));add(B(23));
-  {const q=B(24);q.sit='檢查四肢傷口，發現'+C.frac+'開放性骨折。';add(q);}
-  if(C.wound==='burn')add({no:24.1,phase:TFC,title:'W 燒燙傷',sit:'回頭處理'+C.wside+'胸的燒燙傷。',q:'你要怎麼處置？',pt:'燒燙傷：乾燥無菌敷料覆蓋，不弄破水泡。',opts:[
+  /* WS：四肢傷 */
+  const burns=C.torso.filter(t=>t.type==='burn');
+  if(burns.length)add({no:23.5,phase:TFC,title:'W 燒燙傷',sit:'回頭處理'+burns.map(t=>t.name).join('、')+'的燒燙傷。',q:'你要怎麼處置？',pt:'燒燙傷：乾燥無菌敷料覆蓋，不弄破水泡。',opts:[
       {t:'乾燥無菌敷料覆蓋',ok:1,r:'敷料覆蓋好',d:'bandage',exp:'用乾燥無菌敷料覆蓋，不弄破水泡，避免感染。'},
       {t:'弄破水泡再包紮',ok:0,r:'傷口更容易感染！',d:'dim',exp:'水泡是保護層，弄破容易感染。'},
       {t:'塗牙膏或藥膏',ok:0,r:'這不是正確處置！',d:'dim',exp:'不可塗牙膏、藥膏，用乾燥無菌敷料覆蓋即可。'}]});
+  L.concat(C.extra?[C.extra]:[]).forEach((l,i)=>{const no=+(24+i/10).toFixed(1);
+    if(l.type==='open'){const q=B(24);q.no=no;q.sit='檢查四肢傷口，'+l.name+(C.hasTQ&&l!==C.extra?'暴露後確認是':'發現')+'開放性骨折。';add(q);}
+    else if(l.type==='amp')add({no,phase:TFC,title:'WS 斷肢',sit:'檢查四肢，'+l.name+'斷肢，止血帶有效。',q:'斷肢殘端怎麼處理？',pt:'斷肢：止血帶不動，紗布覆蓋殘端包紮。',opts:[
+      {t:'紗布覆蓋殘端包紮',ok:1,r:'殘端覆蓋好',d:'bandage',exp:'止血帶不動，用紗布覆蓋殘端包紮，避免汙染。'},
+      {t:'鬆開止血帶清洗殘端',ok:0,r:'一鬆開又大量出血！',d:'bleed dim',exp:'止血帶不可放鬆，殘端直接覆蓋包紮。'},
+      {t:'不用處理，等後送',ok:0,r:'殘端汙染了',d:'dim',exp:'殘端要用紗布覆蓋包紮。'}]});
+    else add({no,phase:TFC,title:'WS 骨折',sit:'檢查四肢，'+l.name+'腫脹變形，沒有傷口。',q:'你要怎麼處置？',pt:'閉鎖性骨折：沒有傷口，用軟式護木固定。',opts:[
+      {t:'軟式護木及三角巾固定',ok:1,r:'固定好',d:'splint',exp:'閉鎖性骨折沒有傷口，直接用軟式護木固定。'},
+      {t:'紗布繃帶捲環繞包紮',ok:0,r:'沒有傷口，骨頭沒固定',d:'dim',exp:'沒有傷口不用包紮，要用護木固定骨折。'},
+      {t:'用力拉直再固定',ok:0,r:'傷到血管神經了！',d:'dim',exp:'不可自行拉直復位，照原姿勢固定。'}]});});
   for(const n of [25,26,27.1,27.2,27.3,27.4,27.5,27.6,27.7,27.8,27.9])add(B(n));
-  /* 傷票 */
-  {const q=B(28);q.sit='填寫傷票。傷患有'+Inj.join('、')+'。';
-    if(C.wound!=='hole'){q.pt='M：依受傷原因勾選，有幾種就勾幾種。';q.opts=[
-      {t:'槍傷＋爆炸傷',ok:1,r:'勾選槍傷、爆炸傷',d:'card',exp:'四肢是中彈，胸口是爆炸造成，兩種都要勾。'},
-      {t:'槍傷',ok:0,r:'漏了爆炸傷',d:'dim',exp:'胸口'+WOLF_WOUND[C.wound][0]+'是爆炸造成，也要勾。'},
-      {t:'槍傷＋跌落',ok:0,r:'沒有跌落',d:'dim',exp:'骨折是子彈造成，不是跌落；胸口傷是爆炸。'}];}
-    add(q);}
-  {const q=B(29);q.opts=[{t:Ibad,ok:0,r:'左右畫反了！',d:'dim',exp:'左右畫反了；要以傷患的左右為準。'},
-      {t:Iok,ok:1,r:'都標對了',d:'card',exp:'以傷患的左右標示，傷情都要標。'},
-      {t:Inj.slice(0,-1).join('、'),ok:0,r:'漏了'+Inj[Inj.length-1]+'！',d:'dim',exp:'漏了'+Inj[Inj.length-1]+'。'}];add(q);}
-  {const q=B(30);if(C.junc){q.pt='T：只勾已做處置，沒做的不能勾。';q.opts=[
+  /* 傷票（之後改成真實傷票作答） */
+  {const q=B(28);q.sit='填寫傷票。傷患有'+If.join('、')+'。';q.pt='M：依受傷原因勾選，有幾種就勾幾種。';
+    const all=C.mech,w1=all.length>1?all.slice(0,-1):['摔傷'],extraM=WOLF_MECH.find(m=>!all.includes(m)&&m!=='其他'&&m!=='摔傷')||'車禍';
+    q.opts=[{t:all.join('＋'),ok:1,r:'受傷機轉勾對了',d:'card',exp:'每處傷都對回受傷原因，有幾種就勾幾種。'},
+      {t:w1.join('＋'),ok:0,r:all.length>1?'漏勾了！':'沒有摔傷',d:'dim',exp:all.length>1?'漏勾了'+all[all.length-1]+'。':'沒有摔傷，'+all[0]+'才對。'},
+      {t:all.join('＋')+'＋'+extraM,ok:0,r:'沒有'+extraM,d:'dim',exp:'沒有'+extraM+'，沒發生的不能勾。'}];add(q);}
+  {const q=B(29),okT=If.join('、'),cands=[];
+    if(wolfFlip(okT)!==okT)cands.push([wolfFlip(okT),'左右畫反了！','要以傷患的左右為準。']);
+    if(L.length)cands.push([If.map(x=>{const l=L.find(l=>l.label===x);return l?l.name+'大出血':x;}).join('、'),'沒寫清楚是什麼傷','TACEVAC 已經知道所有傷口，四肢要寫清楚是什麼傷。']);
+    cands.push([If.slice(0,-1).join('、'),'漏了'+If[If.length-1]+'！','漏了'+If[If.length-1]+'。']);
+    q.opts=[{t:okT,ok:1,r:'都標對了',d:'card',exp:'以傷患的左右標示，傷情都要標清楚。'}].concat(cands.slice(0,2).map(c=>({t:c[0],ok:0,r:c[1],d:'dim',exp:c[2]})));add(q);}
+  {const q=B(30);if(!C.hasTQ){q.pt='T：只勾已做處置，沒做的不能勾。';q.opts=[
       {t:'勾止血帶＋時間及其他處置',ok:0,r:'沒綁止血帶，不能勾',d:'dim',exp:'這位傷患沒有綁止血帶，沒做的處置不能勾。'},bad(q).find(o=>/輸血/.test(o.t)),
       {t:'勾'+T.slice(0,3).join('、')+'等已做處置',ok:1,r:'處置欄填寫正確',d:'card',exp:'只勾已做的處置，沒做的不能勾。'}];}
     add(q);}
@@ -400,23 +515,39 @@ const bushX=630;
 /* ---------- 第一人稱（TFC／TACEVAC） ---------- */
 const P={head:[74,83],eye:[86,72],nose:[79,83],mouth:[84,93],neck:[99,85],pit:[121,61],chest:[144,71],pelvis:[184,88],
   wrist:[189,115],tq:[204,108],shin:[234,108],body:[160,88],whole:[160,88],radio:[160,110],card:[160,80],cardBig:[210,95],cardGive:[210,95]};
-const FOCUS={12.1:'pelvis',24.1:'chest',6:'tq',7:'pit',8:'pit',9:'mouth',10:'head',11:'chest',12:'pelvis',13:'pit',14:'whole',15:'chest',16:'chest',17:'wrist',18:'wrist',
-  19:'radio',20:'radio',21:'body',22:'eye',23:'card',24:'shin',25:'card',26:'whole',27:'radio',28:'cardBig',29:'cardBig',30:'cardBig',31:'cardBig',32:'cardGive'};
+const FOCUS={6:'tq',6.5:'whole',6.6:'amp',6.7:'open',6.8:'open',7:'pit',8:'pit',9:'mouth',10:'head',11:'chest',11.1:'t1',12:'pelvis',12.1:'pelvis',12.2:'whole',12.3:'whole',12.4:'whole',
+  13:'pit',14:'whole',15:'chest',16:'chest',17:'wrist',18:'wrist',19:'radio',20:'radio',21:'body',22:'eye',23:'card',23.5:'burn',24:'lw0',24.1:'lw1',24.2:'lw2',25:'card',26:'whole',27:'radio',
+  28:'cardBig',29:'cardBig',30:'cardBig',31:'cardBig',32:'cardGive'};
 function focusOf(Q){if(/回報|9-Line|MIST|Line/.test(Q.title+Q.q+Q.sit)&&!/傷票/.test(Q.title))return 'radio';
-  if(Q.no===7&&CASE()&&!CASE().junc)return 'tq';return FOCUS[Q.no]||'body';}
-/* ===== 隨機傷患（分支化）：依 WOLF_CASE 決定傷口、止血帶、填塞、胸口位置 ===== */
+  const k=FOCUS[Q.no]||'body';return P[k]?k:'body';}
+/* ===== 隨機傷患（分支化 v4）：依 WOLF_CASE 的 J／L／extra／torso 畫傷口與處置 ===== */
 function CASE(){return typeof WOLF_CASE!=='undefined'&&WOLF_CASE?WOLF_CASE:null;}
-const LIMBPT={'右小腿':{tq:[204,108],w:[234,108]},'左小腿':{tq:[204,72],w:[234,72]},'右前臂':{tq:[140,114],w:[170,116]},'左前臂':{tq:[140,54],w:[170,52]}};
-let CP={tq:[204,108],frac:[234,108],pack:[121,61],chest:[144,71],junc:false,seal:true,wound:'hole'};
-function wolfCasePts(){const C=CASE();if(!C){return;}
-  const L=LIMBPT[C.frac]||LIMBPT['右小腿'];
-  const jp=C.site==='neck'?[99,85]:C.site==='pit'?(C.side==='左'?[121,61]:[121,116]):C.site==='groin'?(C.side==='左'?[182,74]:[182,104]):L.tq;
-  CP={tq:(LIMBPT[C.frac]||L).tq,frac:L.w,pack:C.junc?jp:L.w,chest:C.wside==='左'?[144,71]:[144,104],junc:C.junc,seal:C.seal,wound:C.wound};
-  P.tq=CP.tq;P.shin=CP.frac;P.pit=CP.pack;P.chest=CP.chest;}
+/* 俯視座標：頭在左、腳在右；傷患右側在下（y 大） */
+const LIMB={armR:{hi:[130,118],seg:{'上臂':[146,118],'前臂':[182,118]}},armL:{hi:[130,51],seg:{'上臂':[146,51],'前臂':[182,51]}},
+  legR:{hi:[192,102],seg:{'大腿':[214,102],'小腿':[246,102]}},legL:{hi:[192,73],seg:{'大腿':[214,73],'小腿':[246,73]}}};
+const JPT={neck:{'':[99,85]},pit:{'左':[121,61],'右':[121,112]},groin:{'左':[186,74],'右':[186,100]}};
+const TPT={chest:{'左':[144,71],'右':[144,98]},abd:{'':[170,86]}};
+function limbPt(l){const D=LIMB[l.key],seg=l.name.slice(1);const w=D.seg[seg]||Object.values(D.seg)[0];return {key:l.key,type:l.type,hi:D.hi,w,low:[w[0]-10,w[1]]};}
+let CP={tqs:[{key:'legR',type:'open',hi:[192,102],w:[246,102],low:[236,102]}],ex:null,pack:null,torso:[{pt:[144,71],type:'hole',seal:true,loc:'chest'}],seal:true,armL:false,tq:[192,102],chest:[144,71]};
+function wolfCasePts(){const C=CASE();if(!C)return;
+  const tqs=(C.L||[]).map(limbPt),ex=C.extra?limbPt(C.extra):null;
+  const torso=(C.torso||[]).map(t=>({pt:t.loc==='back'?null:(TPT[t.loc][t.side]||TPT[t.loc]['']||TPT.chest['左']),type:t.type,seal:t.seal,loc:t.loc}));
+  const front=torso.filter(t=>t.pt),sealF=front.find(t=>t.seal),sealAny=(C.torso||[]).find(t=>t.seal);
+  const pack=C.J?(JPT[C.J.site][C.J.side]||JPT[C.J.site]['']||[121,61]):null;
+  const chest=sealF?sealF.pt:sealAny?(TPT.chest[sealAny.side]||[144,71]):front[0]?front[0].pt:[144,71];
+  CP={tqs,ex,pack,torso,front,seal:C.seal,junc:!!C.J,armL:tqs.concat(ex?[ex]:[]).some(l=>l.key==='armL'),tq:tqs[0]?tqs[0].hi:(pack||[160,88]),chest};
+  const lw=tqs.concat(ex?[ex]:[]).map(l=>l.w),amp=tqs.find(l=>l.type==='amp'),open=tqs.find(l=>l.type==='open'),burn=front.find(t=>t.type==='burn');
+  P.tq=CP.tq;P.pit=pack||CP.tq;P.chest=front[0]?front[0].pt:chest;P.t1=front[1]?front[1].pt:null;P.amp=amp?amp.hi:null;P.open=open?open.w:null;P.burn=burn?burn.pt:null;
+  P.lw0=lw[0]||null;P.lw1=lw[1]||null;P.lw2=lw[2]||null;P.shin=lw[0]||P.shin;
+  for(const k of ['t1','amp','open','burn','lw0','lw1','lw2'])if(!P[k])delete P[k];}
 CASE_READY=true;wolfCasePts();
-const GIVE={7:'pack',11:'seal',13:'bandage',16:'needle',21:'blanket',22:'eye',24:'splint'};
-function persist(no){const d={},C=CASE();if(no>=8&&(!C||C.junc))d.pack=1;if(no>=9)d.helmOff=1;if(no>=11)d.vestOff=1;if(no>=11)d.npa=1;if(no>=12&&(!C||C.seal))d.seal=1;if(no>=14)d.bandage=1;
-  if(no>=15)d.stretcher=1;if(no>=17&&(!C||C.seal))d.needle=1;if(no>=22)d.blanket=1;if(no>=23)d.eyeS=1;if(no>=25)d.splint=1;if(no>=26)d.card=1;return d;}
+/* 答對時加上的處置；tx＝處置目前這題的目標（軀幹傷、燒燙傷、四肢傷） */
+const GIVE={6.7:'tqNew',6.8:'tqSlide',7:'pack',11:'tx',11.1:'tx',13:'bandage',16:'needle',21:'blanket',22:'eye',23.5:'tx',24:'tx',24.1:'tx',24.2:'tx'};
+const TXQ={11:['f',0],11.1:['f',1],23.5:['burn'],24:['l',0],24.1:['l',1],24.2:['l',2]};
+function persist(no){const d={},C=CASE();if(no>7&&C&&C.J)d.pack=1;if(no>=9)d.helmOff=1;if(no>=11)d.vestOff=1;if(no>=11)d.npa=1;
+  if(no>6.7)d.tqNew=1;if(no>6.8)d.tqSlide=1;if(no>13&&C&&C.J)d.bandage=1;
+  d.fDone=[no>11,no>11.1];d.burnDone=no>23.5;d.lDone=[no>24,no>24.1,no>24.2];
+  if(no>=15)d.stretcher=1;if(no>=17&&(!C||C.seal))d.needle=1;if(no>=22&&!(no>=23.5&&no<25))d.blanket=1;if(no>=23)d.eyeS=1;if(no>=26)d.card=1;return d;}
 function camo(x,y,w,h,base){for(let j=0;j<h;j+=2)for(let i=0;i<w;i+=2){const v=hash((x+i)>>1,(y+j)>>1);
   R(v<.22?'#3e4a22':v<.42?'#77864a':base,x+i,y+j,2,2);}}
 function fpScene(tac){
@@ -440,22 +571,44 @@ function casualty(d,sh){
     if(d.helmOff&&!d.vestOff)SS('top3',149,88);
   }
   /* 處置（依身體位置疊上去） */
-  const tq=CP.tq,pk=CP.pack,ch=CP.chest,fr=CP.frac;
-  if(!d.blanket&&!CP.junc){R('#141414',tq[0]-3,tq[1]-10,7,22);R('#d23b2b',tq[0]-2,tq[1]+8,5,4);R('#141414',tq[0]+3,tq[1]-4,8,4);} /* 止血帶：四肢 */
-  if(d.pack&&!d.blanket){R('#f2efe6',pk[0]-7,pk[1]-7,16,11);R('#c9a9a0',pk[0]-2,pk[1]-4,6,5);}
-  if(d.bandage&&!d.blanket){R('#1a1a1a',pk[0]-11,pk[1]-11,26,17);R('#e9e5d6',pk[0]-10,pk[1]-10,24,15);R('#cfcab8',pk[0]-10,pk[1]-3,24,2);}
-  if(d.vestOff&&!d.blanket&&!d.seal){const x=ch[0],y=ch[1];
-    if(CP.wound==='stab'){R('#7a1414',x-2,y-2,5,5);R('#6b4a2a',x,y-12,3,12);}
-    else if(CP.wound==='tear'){R('#7a1414',x-8,y-1,16,3);}
-    else if(CP.wound==='bruise'){R('rgba(90,40,120,.55)',x-8,y-6,16,12);}
-    else if(CP.wound==='burn'){R('rgba(200,60,30,.6)',x-9,y-7,18,14);R('rgba(255,200,150,.7)',x-4,y-3,5,4);}
-    else R('#7a1414',x-2,y-3,5,5);}
-  if(d.seal&&!d.blanket){R('#1a1a1a',ch[0]-9,ch[1]-9,19,17);R('#cfdcec',ch[0]-8,ch[1]-8,17,15);R('#9fb6d1',ch[0]-3,ch[1]-3,7,5);if(CP.wound==='stab')R('#6b4a2a',ch[0],ch[1]-14,3,10);}
-  if(d.needle&&!d.blanket){R('#e8e8e8',ch[0]-14,ch[1]-19,2,10);R('#4fa0e0',ch[0]-14,ch[1]-21,2,3);}
-  if(d.npa&&!d.blanket){R('#f4c542',76,86,4,3);}
+  const pk=CP.pack,ch=CP.chest,no=QS[qi]?QS[qi].no:0,cur=TXQ[no],txNow=!!cur&&!!(d.tx||d.seal||d.bandage||d.splint);
+  const fD=d.fDone||[],lD=d.lDone||[];
+  if(!d.blanket){
+    if(CP.armL){R('#141414',128,44,74,15);R('#fdca99',130,46,70,11);R('#e89e64',130,55,70,2);}
+    /* 四肢：CUF 止血帶（高位）、TFC 新止血帶（傷口上方 5–8 公分）、原止血帶下滑 */
+    const tqBand=(x,y)=>{R('#141414',x-3,y-10,7,21);R('#d23b2b',x-2,y+8,5,4);R('#141414',x+3,y-4,8,4);};
+    const limbs=CP.tqs.concat(CP.ex?[CP.ex]:[]);
+    limbs.forEach((l,i)=>{const [x,y]=l.w,done=lD[i]||(txNow&&cur[0]==='l'&&cur[1]===i);
+      if(l.type==='amp'){R('#5a1010',x-3,y-6,9,12);R('#a01c1c',x-1,y-4,5,8);R('#f1ece0',x+1,y-1,2,2);
+        if(done){R('#1a1a1a',x-6,y-8,14,16);R('#f2efe6',x-5,y-7,12,14);R('#cfcab8',x-5,y-1,12,2);}}
+      else if(l.type==='open'){R('#5a1010',x-3,y-4,8,8);R('#f1ece0',x,y-2,3,2);
+        if(done){R('#1a1a1a',x-8,y-8,18,16);R('#f2efe6',x-7,y-7,16,14);R('#cfcab8',x-7,y-1,16,2);R('#5a3a1a',x-14,y+9,30,4);R('#a0703a',x-14,y+9,30,3);}}
+      else{R('rgba(90,40,120,.5)',x-6,y-5,13,10);
+        if(done){R('#5a3a1a',x-16,y+8,34,4);R('#a0703a',x-16,y+8,34,3);R('#ededed',x-10,y-7,6,16);R('#ededed',x+5,y-7,6,16);}}});
+    CP.tqs.forEach(l=>{const nw=l.type==='open'&&d.tqNew,sl=nw&&d.tqSlide;
+      if(nw)tqBand(l.low[0],l.low[1]);tqBand(sl?l.low[0]-7:l.hi[0],l.hi[1]);});
+    /* 交界處填塞與包紮 */
+    if(pk){if(!d.pack)R('#7a1414',pk[0]-3,pk[1]-3,6,6);
+      if(d.pack){R('#f2efe6',pk[0]-7,pk[1]-7,16,11);R('#c9a9a0',pk[0]-2,pk[1]-4,6,5);}
+      if(d.bandage&&!cur){R('#1a1a1a',pk[0]-11,pk[1]-11,26,17);R('#e9e5d6',pk[0]-10,pk[1]-10,24,15);R('#cfcab8',pk[0]-10,pk[1]-3,24,2);}}
+    /* 軀幹前側傷口（背部傷看不到，用 backhole 表示） */
+    if(d.vestOff)(CP.front||[]).forEach((w,i)=>{const [x,y]=w.pt;
+      const done=w.type==='burn'?(d.burnDone||(txNow&&cur[0]==='burn')):(fD[i]||(txNow&&cur[0]==='f'&&cur[1]===i));
+      const raw=()=>{if(w.type==='stab'){R('#7a1414',x-2,y-2,5,5);R('#6b4a2a',x,y-12,3,12);}
+        else if(w.type==='tear'){R('#7a1414',x-8,y-1,16,3);}
+        else if(w.type==='frag'){R('#7a1414',x-5,y-3,3,3);R('#7a1414',x+2,y-1,3,3);R('#7a1414',x-2,y+3,3,3);}
+        else if(w.type==='bruise'){R('rgba(90,40,120,.55)',x-8,y-6,16,12);}
+        else if(w.type==='abr'){R('rgba(180,60,50,.45)',x-8,y-5,16,10);}
+        else if(w.type==='burn'){R('rgba(200,60,30,.6)',x-9,y-7,18,14);R('rgba(255,200,150,.7)',x-4,y-3,5,4);}
+        else R('#7a1414',x-2,y-3,5,5);};
+      if(!done||w.type==='bruise'||w.type==='abr'){raw();return;}
+      if(w.seal){R('#1a1a1a',x-9,y-9,19,17);R('#cfdcec',x-8,y-8,17,15);R('#9fb6d1',x-3,y-3,7,5);if(w.type==='stab'){R('#6b4a2a',x,y-14,3,10);R('#f2efe6',x-4,y-8,10,4);}}
+      else if(w.type==='stab'){R('#f2efe6',x-7,y-6,15,12);R('#cfcab8',x-7,y,15,2);R('#6b4a2a',x,y-14,3,12);}
+      else{R('#1a1a1a',x-10,y-8,21,16);R('#f2efe6',x-9,y-7,19,14);R('#cfcab8',x-9,y-1,19,2);}});
+    if(d.needle&&CP.seal){R('#e8e8e8',ch[0]-14,ch[1]-19,2,10);R('#4fa0e0',ch[0]-14,ch[1]-21,2,3);}
+    if(d.npa)R('#f4c542',76,86,4,3);
+  }
   if(d.eyeS){const ex=d.blanket?94:80,ey=d.blanket?64:65;R('#1a1a1a',ex,ey,14,13);R('#9aa3ad',ex+1,ey+1,12,11);R('#c2cad3',ex+3,ey+3,4,3);}
-  if(d.splint&&!d.blanket){R('#5a3a1a',fr[0]-22,fr[1]+12,50,4);R('#a0703a',fr[0]-22,fr[1]+12,50,3);R('#ededed',fr[0]-12,fr[1]-8,7,22);R('#ededed',fr[0]+10,fr[1]-8,7,22);}
-  else if(!d.blanket){R('#5a1010',fr[0]-2,fr[1]-4,7,7);}
   if(d.card){R('#1a1a1a',151,73,18,14);R('#ffffff',152,74,16,12);R('#c62828',152,74,16,3);R('#333',155,79,9,1);R('#333',155,82,7,1);}
   if(d.backhole){R('#6e0f0f',150,130,8,3);}
   g.restore();
@@ -471,7 +624,7 @@ function bigCard(no){
   g.fillStyle='#2a2a2a';const k=no-28;for(let i=0;i<4;i++)g.fillRect(x+6,y+60+i*10,i===k?36:24,1);
 }
 let hands={lx:120,ly:200,rx:200,ry:200},hs={x:160,y:230};
-const HSPR={tq:'fph0',pit:'fph1',shin:'fph1',chest:'fph2',mouth:'fph3',radio:'fph4',card:'fph5',cardBig:'fph5',cardGive:'fph5'};
+const HSPR={tq:'fph0',amp:'fph0',open:'fph0',lw0:'fph1',lw1:'fph1',lw2:'fph1',t1:'fph2',burn:'fph2',pit:'fph1',shin:'fph1',chest:'fph2',mouth:'fph3',radio:'fph4',card:'fph5',cardBig:'fph5',cardGive:'fph5'};
 function drawHands(fk,working){
   const n=HSPR[fk];if(!n){drawHandsOld(fk,working,'');return;}
   const r=AR[n],big=fk==='cardBig'||fk==='cardGive',sc=big?1.7:1,w=r[2]*sc,h=r[3]*sc;
@@ -644,7 +797,7 @@ function update(dt){
     cur[3]?bubble(bB,cur[3],P.head[0],P.head[1]-18):bubble(bB);
     for(const f of cur[4].split(' '))if(f){deco[f==='eye'?'eyeS':f==='splint'?'splint':f]=1;}
     if(si===1&&OPTS()[picked].ok&&GIVE[Q.no])deco[GIVE[Q.no]==='eye'?'eyeS':GIVE[Q.no]]=1;
-    if(deco.bleed&&!bpool){const fk=focusOf(Q);const p=fk==='pit'?[CP.pack[0]-30,CP.pack[1]-8]:[CP.tq[0]-4,CP.tq[1]+4];bpool=addPool(p[0],p[1],34,2);}
+    if(deco.bleed&&!bpool){const fk=focusOf(Q);const p=fk==='pit'&&CP.pack?[CP.pack[0]-30,CP.pack[1]-8]:[P[fk]?P[fk][0]-4:CP.tq[0]-4,(P[fk]?P[fk][1]:CP.tq[1])+4];bpool=addPool(p[0],p[1],34,2);}
     if(si===1&&!player.fx){player.fx=1;if(OPTS()[picked].ok)burst();else{flashW=.35;shake=.3;}}
   }break;
   case 'done':break;
@@ -704,6 +857,7 @@ function OPTS(){return QS[qi].opts;}
 let order=[];
 function showOptions(){
   optsEl.innerHTML='';fbEl.innerHTML='';
+  if(QS[qi].ui&&typeof wolfCustomUI==='function'&&wolfCustomUI(QS[qi],optsEl)){optsReady();return;}
   /* 選項每次隨機排列，正解不固定在同一個字母 */
   order=OPTS().map((_,k)=>k);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
   order.forEach((k,pos)=>{const o=OPTS()[k],b=document.createElement('button');b.type='button';b.className='opt';
@@ -728,7 +882,7 @@ function pick(k){
   if(picked!==null)return;picked=k;
   if(!(qi in firstTry))firstTry[qi]=!!OPTS()[k].ok;
   optsEl.querySelectorAll('.opt').forEach((b,pos)=>{b.disabled=true;if(OPTS()[order[pos]].ok)b.classList.add('right');});
-  if(!OPTS()[k].ok)optsEl.children[order.indexOf(k)].classList.add('wrong');
+  if(!OPTS()[k].ok&&!QS[qi].ui){const wb=optsEl.children[order.indexOf(k)];wb&&wb.classList.add('wrong');}
   t=0;player.ft=0;player.fx=0;mode=OPTS()[k].anim;if(mode==='seq'){deco=Object.assign({},baseDeco);bpool=null;pools=[];}setBanner('');bubble(bB);
   if(reduce)t=mode==='seq'?99:20;
 }
@@ -907,7 +1061,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
   document.addEventListener('wolf:optsReady',()=>{shownAt=Date.now();});
   const _pick=pick;
   pick=function(k){const first=picked===null;_pick.apply(this,arguments);if(!first)return;
-    const Q=QS[qi],o=OPTS()[k];tries[Q.id]=(tries[Q.id]||0)+1;ls.set('wolf_tries',JSON.stringify(tries));lastOk=!!o.ok;
+    const Q=QS[qi],o=OPTS()[k]||{t:String(k),ok:false};tries[Q.id]=(tries[Q.id]||0)+1;ls.set('wolf_tries',JSON.stringify(tries));lastOk=!!o.ok;
     wolfTrack('作答',{opt:o.t,ok:o.ok?1:0,attempt:tries[Q.id],secs:Math.round((Date.now()-shownAt)/100)/10,
       done:(o.ok&&(typeof wolfIsLast==='function'?wolfIsLast():qi===QS.length-1))?'完成全流程':''});};
 
