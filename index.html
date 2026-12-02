@@ -252,17 +252,17 @@ function wolfMakeCase(f){f=f||{};
   if(!f.wound&&r<.45)torso.push(mk(wolfPk(['chest','abd','back']),wolfPk(types)));
   else if(!f.wound&&r<.65){const s=wolfPk(['左','右']);torso.push(mk('chest','hole',s),mk('back','hole',s));}
   else if(!f.wound){const locs=['chest','abd','back'].sort(()=>Math.random()-.5).slice(0,2);locs.forEach(l=>torso.push(mk(l,wolfPk(types))));}
-  const pelvis=f.pelvis||wolfPk(['ok','bad']);
+  const pelvis=f.pelvis||wolfPk(['ok','bad']),avpu=f.avpu||wolfPk(['A','V','P','U']),willing=Math.random()<.5;
   const ms=new Set();if(J)ms.add('槍傷');L.forEach(l=>ms.add(l.mech));if(extra)ms.add(extra.mech);torso.forEach(t=>ms.add(WOLF_T[t.type][2]));
   const mech=WOLF_MECH.filter(m=>ms.has(m));
   const seal=torso.some(t=>t.seal),t0=torso[0];
-  const c={J,L,extra,torso,pelvis,mech,seal,junc:!!J,hasTQ:L.length>0,
+  const c={J,L,extra,torso,pelvis,avpu,willing,mech,seal,junc:!!J,hasTQ:L.length>0,
     /* 相容美術版舊欄位 */site:J?J.site:L[0].key,side:J?J.side:'',wound:{frag:'hole',abr:'bruise'}[t0.type]||t0.type,wside:t0.side||'左',frac:(L[0]||extra).name};
   c.label=[J?J.name+'大出血':''].concat(L.map(l=>l.label+'大出血'),extra?[extra.label]:[],torso.map(t=>t.name+WOLF_T[t.type][0])).filter(Boolean).join('、')+'｜骨盆'+(pelvis==='ok'?'穩固':'不穩');
   c.key=pat+'|'+L.map(l=>l.type).join('')+(extra?extra.type:'')+'|'+torso.map(t=>t.loc+t.type).join('+')+'|'+pelvis;
   return c;}
 function wolfCaseFromURL(){const m=location.search.match(/[?&]case=([^&#]+)/);if(!m)return null;const f={};
-  for(const t of decodeURIComponent(m[1]).split(',')){if(/^(neck|pit|groin|armL|armR|legL|legR|JL|LL)$/.test(t))f.pattern=t;else if(WOLF_T[t])f.wound=t;else if(t==='ok'||t==='bad')f.pelvis=t;}
+  for(const t of decodeURIComponent(m[1]).split(',')){if(/^(neck|pit|groin|armL|armR|legL|legR|JL|LL)$/.test(t))f.pattern=t;else if(WOLF_T[t])f.wound=t;else if(t==='ok'||t==='bad')f.pelvis=t;else if(/^[AVPU]$/.test(t))f.avpu=t;}
   return f;}
 const wolfFlip=s=>s.replace(/[左右]/g,x=>x==='左'?'右':'左');
 /* 掃血點選題（Q.ui='sweep'）：引擎的 showOptions 開頭呼叫 wolfCustomUI(Q,optsEl)，回傳 true 就不畫選項 */
@@ -305,7 +305,9 @@ function wolfBuildQS(C){
   const Ic=(J?[J.name+'出血']:[]).concat(L.map(l=>l.name+'大出血'),C.torso.map(tName));   /* C 結束：四肢只知道大出血 */
   const If=C.torso.map(tName).concat(L.map(l=>l.label),C.extra?[C.extra.label]:[],J?[J.name+'出血']:[]);   /* TACEVAC：全部傷情 */
   const Lb=L.map(l=>l.label).join('、'),Ln=L.map(l=>l.name).join('、');
-  add(B(1));add(B(2));
+  {const q=B(1),EV={'槍傷':'敵軍開槍射擊','砲彈':'砲彈在身旁爆炸','鈍器/穿刺物':'碎片和鋼筋四散','燒燙傷':'旁邊車輛中彈起火','摔傷':'弟兄被震倒摔下土坡'};
+    q.sit='巡邏遭敵火攻擊：'+C.mech.map(m=>EV[m]).join('、')+'，身旁弟兄倒地。';add(q);}
+  add(B(2));
   /* #4 CUF 接近傷患 */
   {const q=B(4),pre='三問都不行。警戒掩護下你接近傷患，發現他';
     q.moan=J?(J.site==='neck'?'脖子……好痛……':J.site==='pit'?'手臂下面……好痛……':'大腿根……好痛……'):/腿/.test(L[0].name)?'腳……好痛……':'手……好痛……';
@@ -324,8 +326,17 @@ function wolfBuildQS(C){
     else{q.sit=pre+Lb+'，大量噴血。';q.pt='敵火下四肢大出血：1 分鐘內綁上又高又緊的止血帶。';ok(q).t='1 分鐘內綁上又高又緊的止血帶';}
     add(q);}
   if(L.length){add(B(5));add(B(6));}
+  const AV={A:['清醒（A）','傷患一直大喊大叫，喊著好痛。'],V:['對聲音有反應（V）','你叫他，傷患才張開眼睛。'],P:['對痛覺有反應（P）','做痛覺測試後，傷患身體抖了一下。'],U:['沒有意識（U）','做痛覺測試後，傷患仍然沒有反應。']};
+  const avpuQ=(no,pre)=>{const o=['A','V','P','U'].filter(x=>x!==C.avpu).sort(()=>Math.random()-.5).slice(0,2);
+    return {no,phase:no>=26?TAC:TFC,title:'評估意識',sit:pre+AV[C.avpu][1],q:'傷患的意識是？',pt:'AVPU：A 清醒、V 對聲音有反應、P 對痛覺有反應、U 沒有意識。',opts:
+      [{t:AV[C.avpu][0],ok:1,r:'意識 '+C.avpu,exp:'AVPU：A 清醒、V 叫了才有反應、P 痛覺測試才有反應、U 痛覺測試也沒反應。'}].concat(o.map(x=>({t:AV[x][0],ok:0,r:'判斷錯了',d:'dim',exp:'「'+AV[C.avpu][1]+'」是'+AV[C.avpu][0]+'。'})))};};
+  add(avpuQ(6.1,L.length?'止血帶確認有效。評估意識：':'已撤到掩體後方並建立警戒。評估意識：'));
+  if(C.avpu==='U')add({no:6.2,phase:TFC,title:'意識 U',sit:'你評估意識為 U。',q:'這時你要怎麼做？',pt:'意識 U 先確認頸動脈；沒有頸動脈＝期待治療，資源留給救得活的人。',opts:[
+    {t:'確認傷患是否有頸動脈',ok:1,r:'摸得到頸動脈',exp:'先確認有沒有頸動脈。戰場上沒有頸動脈就是期待治療，把時間和衛材留給救得活的傷患。'},
+    {t:'立刻開始 CPR',ok:0,r:'戰場上不做 CPR',d:'dim',exp:'戰場上沒有頸動脈就是期待治療，不做 CPR；先確認頸動脈。'},
+    {t:'不管意識，繼續掃血',ok:0,r:'還沒確認有沒有頸動脈',d:'dim',exp:'意識 U 要先確認頸動脈，決定值不值得繼續處置。'}]});
   /* #6.5 掃血點選 */
-  add({no:6.5,phase:TFC,title:'M 掃血',ui:'sweep',sit:(L.length?'止血帶確認有效。':'已撤到掩體後方並建立警戒。')+'開始全身掃血。',q:'依序點出要掃血的部位，點完按確認。',pt:'掃血：頸部、兩側腋下、兩側鼠蹊（交界處），再到四肢；前胸、後背也可以在 R 檢查。',opts:[
+  add({no:6.5,phase:TFC,title:'M 掃血',ui:'sweep',sit:(C.avpu==='U'?'你確認傷患有頸動脈。':'')+'開始全身掃血。',q:'依序點出要掃血的部位，點完按確認。',pt:'掃血：頸部、兩側腋下、兩側鼠蹊（交界處），再到四肢；前胸、後背也可以在 R 檢查。',opts:[
     {t:'交界處和四肢都掃到了',ok:1,r:'掃血完成',exp:''},{t:'掃血有漏',ok:0,r:'漏掃了！',d:'bleed dim',exp:''}]});
   /* 四肢：斷肢不置換；開放性骨折改綁 5–8 公分＋原止血帶處理 */
   if(ampL.length)add({no:6.6,phase:TFC,title:'M 斷肢',sit:ampL.map(l=>l.name).join('、')+'斷肢，CUF 綁的止血帶有效、沒有滲血。',q:'你該？',pt:'截肢傷不可嘗試止血帶置換。',opts:[
@@ -352,7 +363,9 @@ function wolfBuildQS(C){
       {t:'隔著衣服直接塞紗布',ok:0,r:'看不到傷口，塞不到出血點！',d:'bleed dim',exp:'沒暴露傷情就看不到傷口，填塞不到出血點。'},
       {t:'用傷患的止血帶綁'+J.part,ok:0,r:J.part+'綁不住，還在出血！',d:'bleed dim',exp:J.part+'是交界處，止血帶綁不住。'}]});
     const q=B(8);q.sit=J.part+'填塞完畢。';add(q);}
-  add(B(9));add(B(10));
+  {const q=B(9);if(C.avpu==='A'||C.avpu==='V'){q.bb='';q.sit='卸鋼盔、查完口中異物，傷患還能說話，但意識隨時可能變差。';q.pt='有意識也可預防性置入鼻咽；置入前先查禁忌症。';
+      ok(q).t='預防性置入鼻咽，先查禁忌症';ok(q).exp='傷患可能隨時失去意識，可預防性置入鼻咽；置入前要先排除禁忌症。';}add(q);}
+  add(B(10));
   /* R：軀幹傷 */
   const desc=t=>t.name+WOLF_T[t.type][1];
   function woundQ(t,no,sit){const open=WOLF_T[t.type][3],nm=WOLF_T[t.type][0];let pt,opts;
@@ -446,7 +459,13 @@ function wolfBuildQS(C){
   add({no:17,phase:TFC,title:'C 循環',ui:'multi',sit:'開始評估 C 循環。',q:'C 循環要做哪些事？（複選，選完按確認）',pt:'C 循環五件事：評估意識、摸橈動脈及頸動脈、評估脈搏次數、評估膚色、評估體溫。',
     choices:[['評估意識',1],['摸橈動脈、頸動脈',1],['評估脈搏次數',1],['評估膚色',1],['評估體溫',1],['檢查眼睛外傷',0,'那是 H'],['評估呼吸次數',0,'那是 R'],['檢查四肢外傷',0,'那是 WS']],
     opts:[{t:'五件事都選對了',ok:1,r:'C 循環評估完成',exp:''},{t:'選得不完全對',ok:0,r:'C 循環漏了或多了',d:'dim',exp:''}]});
-  add(B(18));add(B(19.1));add(B(19.2));add(B(19.3));
+  add(B(18));
+  const NL=[['西子灣，座標(1234,2234)',1],['呼號衛勤05，頻率98.5',2],['緊急傷患 1 名',3],['需要救護直升機、擔架及CLS包',4],['擔架傷患 1 名',5],['現場無敵情威脅',6],['紅色反光板標示',7],['傷患為我國軍人 1 名',8],['地勢平坦，無化生放核',9]];
+  const nineQ=(no,phase,title,sit,lines,q)=>{const pool=NL.filter(x=>!lines.includes(x[1])).sort(()=>Math.random()-.5).slice(0,8-lines.length);
+    return {no,phase,title,ui:'multi',sit,q,pt:'9-Line：1 座標、2 呼號頻率、3 傷情、4 特殊裝備、5 運輸類型、6 安全、7 標示、8 身分、9 地形與化生放核。',
+      choices:NL.filter(x=>lines.includes(x[1])).concat(pool).sort(()=>Math.random()-.5).map(x=>[x[0],lines.includes(x[1])?1:0,x[1]+' 線']),
+      opts:[{t:'都選對了',ok:1,r:'回報正確',exp:''},{t:'選得不完全對',ok:0,r:'回報有錯',d:'dim',exp:''}]};};
+  add(nineQ(19.1,TFC,'C 結束回報 9-Line','循環評估完，你要開始回報。',[3,4,5],'C 結束要報 9-Line 的 3、4、5 線，是哪些內容？（複選）'));
   /* C 結束 MIST */
   const M=C.mech.join('、');
   {const q=B(19.4);q.opts=[{t:'M：'+M,ok:1,r:'M：受傷機轉',exp:'9-Line 報完，接著依 MIST 先報 M 受傷機轉。'},
@@ -458,7 +477,7 @@ function wolfBuildQS(C){
     q.pt='C 結束回報 I：四肢還沒到 WS，只報「大出血」；其他已知傷情都要報。';
     q.opts=[{t:okT,ok:1,r:'I：已知傷情',exp:'接著報 I 已知傷情；四肢現在只知道大出血。',s:'I：……'}].concat(cands.slice(0,2).map(c=>({t:c[0],ok:0,r:c[1],exp:c[2]})));
     if(q.opts.length<3)q.opts.push({t:'T：'+T.slice(0,3).join('、'),ok:0,r:'順序錯了，先報 I',exp:'MIST 要依序報，接著是 I。'});add(q);}
-  {const q=B(19.6);q.opts.find(o=>/^T：/.test(o.t)).t='T：'+T.slice(0,3).join('、');add(q);}
+  {const q=B(19.6);q.opts.forEach(o=>{o.t=o.t.replace('意識 P','意識 '+C.avpu);});q.opts.find(o=>/^T：/.test(o.t)).t='T：'+T.slice(0,3).join('、');add(q);}
   {const q=B(19.7),note='疑似休克、骨盆'+(pelvOK?'穩固':'不穩');q.opts=[
       {t:'T：'+T.slice(0,3).join('、')+'，確定休克',ok:0,r:'要說「疑似休克」',exp:'沒有設備能確定，一定要說「疑似休克」。'},
       {t:'T：'+T.join('、')+'，'+note,ok:1,r:'T：已做處置＋備註',exp:'T 回報已做處置；'+note+'寫在傷票備註一起回報。',s:'T：……'},
@@ -470,7 +489,21 @@ function wolfBuildQS(C){
       {t:'傷眼蓋硬質眼罩，紙膠固定',ok:1,r:'硬質眼罩固定好',d:'eye',exp:'硬質眼罩不會壓到眼球，用紙膠固定才不會掉。'},
       {t:E[1],ok:0,r:'傷到眼球了！',d:'dim',exp:E[2]},
       {t:'兩眼都蓋上硬質眼罩',ok:0,r:'變成看不見的擔架傷患',d:'dim',exp:'只有一眼受傷就只蓋傷眼，兩眼都蓋會讓能走的傷患變擔架傷患。'}]});}
-  add(B(23));
+  add(avpuQ(22.5,'評估意識：'));
+  if(C.avpu==='A'||C.avpu==='V'){
+    add({no:23,phase:TFC,title:'PA 止痛＋抗生素',sit:'傷患有意識。',q:'這時你應該做什麼？',pt:'有意識：先詢問傷患要不要服用戰傷藥包。',opts:[
+      {t:'詢問他要不要服用戰傷藥包',ok:1,r:'詢問傷患意願',exp:'傷患有意識，先問他要不要服用戰傷藥包。'},
+      {t:'直接把藥塞進他嘴裡',ok:0,r:'沒問就塞，傷患嗆到',bb:'咳咳！',d:'dim',exp:'有意識就要先詢問意願。'},
+      {t:'不給藥，繼續後面流程',ok:0,r:'錯過給藥時機',d:'dim',exp:'有意識可以口服，要詢問他要不要服用戰傷藥包。'}]});
+    add(C.willing?{no:23.1,phase:TFC,title:'給藥',bb:'好，我要吃。',sit:'傷患回答：「好，我要吃。」',q:'你要給他什麼藥？',pt:'戰傷藥包：消炎藥、止痛藥、抗生素。',opts:[
+      {t:'消炎藥、止痛藥、抗生素',ok:1,r:'服下戰傷藥包',d:'card',exp:'戰傷藥包包含消炎藥、止痛藥、抗生素，服用後記錄在傷票。'},
+      {t:'止痛藥、抗生素',ok:0,r:'少了消炎藥',d:'dim',exp:'戰傷藥包有三種：消炎藥、止痛藥、抗生素。'},
+      {t:'消炎藥、止痛藥、安眠藥',ok:0,r:'沒有安眠藥',d:'dim',exp:'戰傷藥包是消炎藥、止痛藥、抗生素，沒有安眠藥。'}]}
+     :{no:23.1,phase:TFC,title:'不服藥',bb:'不要……',sit:'傷患回答：「不要。」',q:'這時你要做什麼？',pt:'傷患不願服藥：傷票註記，接續後續處置。',opts:[
+      {t:'傷票註記不服藥，接續處置',ok:1,r:'副手記在傷票上',d:'card',exp:'尊重傷患意願，在傷票註記不服用藥物，接續後續處置。'},
+      {t:'強迫他吞下去',ok:0,r:'傷患拒絕，嗆到了',bb:'咳咳！',d:'dim',exp:'有意識的傷患拒絕就不能強迫，記錄後繼續。'},
+      {t:'不記錄，直接繼續',ok:0,r:'後面的人不知道',d:'dim',exp:'不服藥也要記錄，後續人員才知道原因。'}]});}
+  else{const q=B(23);q.sit='傷患意識 '+C.avpu+'，沒有辦法自己吞藥。';add(q);}
   /* WS：四肢傷 */
   const burns=C.torso.filter(t=>t.type==='burn');
   if(burns.length)add({no:23.5,phase:TFC,title:'W 燒燙傷',sit:'回頭處理'+burns.map(t=>t.name).join('、')+'的燒燙傷。',q:'你要怎麼處置？',pt:'燒燙傷：乾燥無菌敷料覆蓋，不弄破水泡。',opts:[
@@ -487,9 +520,16 @@ function wolfBuildQS(C){
       {t:'軟式護木及三角巾固定',ok:1,r:'固定好',d:'splint',exp:'閉鎖性骨折沒有傷口，直接用軟式護木固定。'},
       {t:'紗布繃帶捲環繞包紮',ok:0,r:'沒有傷口，骨頭沒固定',d:'dim',exp:'沒有傷口不用包紮，要用護木固定骨折。'},
       {t:'用力拉直再固定',ok:0,r:'傷到血管神經了！',d:'dim',exp:'不可自行拉直復位，照原姿勢固定。'}]});});
-  for(const n of [25,26,27.1,27.2,27.3,27.4,27.5,27.6,27.7,27.8,27.9])add(B(n));
+  add(B(25));add(B(26));
+  add(avpuQ(26.1,'重新評估完已做處置。評估意識：'));
+  {const ch=[['脈搏',1],['血壓',1],['呼吸',1],['意識',1],['血氧',0,'沒有帶血氧機，不量'],['疼痛指數',C.avpu==='A'||C.avpu==='V'?1:0,'傷患沒有意識，問不了疼痛指數']];
+    add({no:26.2,phase:TAC,title:'評估生命徵象',ui:'multi',sit:'意識評估為 '+C.avpu+'，開始評估生命徵象。',q:'要評估哪些生命徵象？（複選）',
+      pt:'生命徵象：脈搏、血壓、呼吸、意識；有意識（A、V）再加問疼痛指數 0–10 分；沒有血氧機就不量血氧。',choices:ch.sort(()=>Math.random()-.5),
+      opts:[{t:'都選對了',ok:1,r:'生命徵象評估完成',exp:''},{t:'選得不完全對',ok:0,r:'漏了或多了',d:'dim',exp:''}]});}
+  add(nineQ(27.1,TAC,'9-Line 1–5 線','到達後送點、評估完畢，提出 9-Line 後送申請。',[1,2,3,4,5],'9-Line 的 1–5 線要報哪些內容？（複選）'));
+  add(nineQ(27.2,TAC,'9-Line 6–9 線','1–5 線回報完畢。',[6,7,8,9],'9-Line 的 6–9 線要報哪些內容？（複選）'));
   /* 傷票（之後改成真實傷票作答） */
-  {const q=B(28);q.sit='填寫傷票。傷患有'+If.join('、')+'。';q.pt='M：依受傷原因勾選，有幾種就勾幾種。';
+  {const q=B(28);q.sit='填寫傷票。回想現場：'+out[0].sit.replace(/^巡邏遭敵火攻擊：|，身旁弟兄倒地。$/g,'')+'。';q.pt='M：依現場看到的受傷原因勾選，有幾種就勾幾種。';
     const all=C.mech,w1=all.length>1?all.slice(0,-1):['摔傷'],extraM=WOLF_MECH.find(m=>!all.includes(m)&&m!=='其他'&&m!=='摔傷')||'車禍';
     q.opts=[{t:all.join('＋'),ok:1,r:'受傷機轉勾對了',d:'card',exp:'每處傷都對回受傷原因，有幾種就勾幾種。'},
       {t:w1.join('＋'),ok:0,r:all.length>1?'漏勾了！':'沒有摔傷',d:'dim',exp:all.length>1?'漏勾了'+all[all.length-1]+'。':'沒有摔傷，'+all[0]+'才對。'},
@@ -503,11 +543,17 @@ function wolfBuildQS(C){
       {t:'勾止血帶＋時間及其他處置',ok:0,r:'沒綁止血帶，不能勾',d:'dim',exp:'這位傷患沒有綁止血帶，沒做的處置不能勾。'},bad(q).find(o=>/輸血/.test(o.t)),
       {t:'勾'+T.slice(0,3).join('、')+'等已做處置',ok:1,r:'處置欄填寫正確',d:'card',exp:'只勾已做的處置，沒做的不能勾。'}];}
     add(q);}
-  add(B(31));
+  {const q=B(31);q.opts.forEach(o=>{o.t=o.t.replace('意識 P','意識 '+C.avpu);});add(q);}
   {const q=B(32);ok(q).t='先自我介紹，再依 MIST 搭配傷票交接';ok(q).exp='先自我介紹讓對方知道你是誰，再依 MIST（機轉、傷情、生命徵象、已做處置）搭配傷票交接。';add(q);}
   {const q=out.find(x=>x.no===25);if(q){q.pt='傷票跟著傷患走：用紙膠黏在傷患身上，或壓在傷患頭後方，避免被風吹走。';ok(q).exp='傷票放在傷患身上；直接放在保溫毯上會飛走，可以用紙膠黏住，或壓在傷患頭後方。';}}
+  out.forEach(q=>{const m={19.4:'M',19.5:'I',19.6:'S',19.7:'T'}[q.no];if(m)q.title='C 結束回報 MIST：'+m;});
   const QW={'你該？':'這時你該怎麼做？','你會？':'這時你會怎麼做？','接下來？':'接下來要做什麼？','你要？':'這時你要做什麼？','你決定？':'這時你決定怎麼做？'};
   out.forEach(q=>{if(QW[q.q])q.q=QW[q.q];});
+  {const q=out.find(x=>x.no===13);if(q&&J){const MB={pit:['背後繞八字包紮','從腋下繞對側頸部包紮'],neck:['繞對側腋下包紮','繞頸部一圈包紮'],groin:['使用 PDD 加壓','倒三角形包紮']}[J.site],m=wolfPk([5,10]);
+    q.q='這時你該怎麼做？';q.pt=J.part+'包紮：確認加壓 3 分鐘，再'+MB[0]+'。';q.opts=[
+      {t:'確認加壓 3 分鐘，'+MB[0],ok:1,r:'確實加壓包紮',d:'bandage',exp:'止血紗布填塞後加壓 3 分鐘讓血塊形成，再'+MB[0]+'。'},
+      {t:'確認加壓 '+m+' 分鐘，'+MB[0],ok:0,r:'加壓太久，拖慢流程',d:'dim',exp:'加壓 3 分鐘即可，不是 '+m+' 分鐘。'},
+      {t:'確認加壓 3 分鐘，'+MB[1],ok:0,r:J.part+'沒有確實加壓',d:'dim',exp:J.part+'要'+MB[0]+'才能確實加壓。'}];}}
   return out;}
 function wolfMultiUI(Q,el){el.innerHTML='';const sel=new Set(),box=document.createElement('div');box.className='multi';
   const btns=Q.choices.map((c,i)=>{const b=document.createElement('button');b.type='button';b.className='mopt';b.innerHTML='<span class="key">☐</span><span></span>';b.lastChild.textContent=c[0];
@@ -553,7 +599,7 @@ const bushX=630;
 /* ---------- 第一人稱（TFC／TACEVAC） ---------- */
 const P={head:[74,83],eye:[86,72],nose:[79,83],mouth:[84,93],neck:[99,85],pit:[121,61],chest:[144,71],pelvis:[184,88],
   wrist:[189,115],tq:[204,108],shin:[234,108],body:[160,88],whole:[160,88],radio:[160,110],card:[160,80],cardBig:[210,95],cardGive:[210,95]};
-const FOCUS={6:'tq',6.5:'whole',6.6:'amp',6.7:'open',6.8:'open',7:'pit',8:'pit',9:'mouth',10:'head',11:'chest',11.1:'t1',12:'pelvis',12.1:'pelvis',12.2:'whole',12.3:'whole',12.4:'whole',
+const FOCUS={6.1:'head',6.2:'neck',22.5:'head',23.1:'mouth',26.1:'head',26.2:'wrist',19.1:'radio',27.1:'radio',27.2:'radio',6:'tq',6.5:'whole',6.6:'amp',6.7:'open',6.8:'open',7:'pit',8:'pit',9:'mouth',10:'head',11:'chest',11.1:'t1',12:'pelvis',12.1:'pelvis',12.2:'whole',12.3:'whole',12.4:'whole',
   13:'pit',14:'whole',15:'chest',16:'chest',16.1:'chest',17:'wrist',18:'wrist',19:'radio',20:'radio',21:'body',22:'eye',23:'card',23.5:'burn',24:'lw0',24.1:'lw1',24.2:'lw2',25:'card',26:'whole',27:'radio',
   28:'cardBig',29:'cardBig',30:'cardBig',31:'cardBig',32:'cardGive'};
 function focusOf(Q){if(/回報|9-Line|MIST|Line/.test(Q.title+Q.q+Q.sit)&&!/傷票/.test(Q.title))return 'radio';
