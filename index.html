@@ -113,7 +113,7 @@ function groundMask(bi){if(GMASK[bi.k])return GMASK[bi.k];const c=document.creat
   x.drawImage(bi.im,0,0,c.width,c.height);let d;try{d=x.getImageData(0,0,c.width,c.height);}catch(e){return null;}
   const p=d.data;for(let i=0;i<p.length;i+=4){const r=p[i],gg=p[i+1],b=p[i+2];const ok=Math.abs(r-166)+Math.abs(gg-109)+Math.abs(b-69)<64&&r>gg&&gg>b;p[i]=p[i+1]=p[i+2]=0;p[i+3]=ok?255:0;}
   x.putImageData(d,0,0);GMASK[bi.k]=c;return c;}
-function groundPat(bi,ctx){const c=document.createElement('canvas'),s=bi.im.width/1024;c.width=c.height=120;c.getContext('2d').drawImage(bi.im,20*s,20*s,150*s,150*s,0,0,120,120);const pt=ctx.createPattern(c,'repeat');try{pt.setTransform(new DOMMatrix().scale(47/120));}catch(e){}return pt;}
+function groundPat(bi,ctx){const c=document.createElement('canvas'),s=bi.im.width/1024;c.width=c.height=120;const sr=bi.k==='a4'?[327,1000,50,50]:[20,20,150,150];c.getContext('2d').drawImage(bi.im,sr[0]*s,sr[1]*s,sr[2]*s,sr[3]*s,0,0,120,120);const pt=ctx.createPattern(c,'repeat');try{pt.setTransform(new DOMMatrix().scale(47/120));}catch(e){}return pt;}
 
 /* 每局固定的血跡圖層（地上血灘、衣服浸血、斷肢擦掉遠端）快取起來 */
 let BLAYER={key:'',c:null};
@@ -127,12 +127,12 @@ function bloodLayer(bi){
   /* 1. 斷肢：把斷口以下的肢體換成地面 */
   const [mask,m]=mk();m.setTransform(1,0,0,1,0,0);m.drawImage(gm,0,0);m.scale(2,2);m.fillStyle='#000';
   const pat=groundPat(bi,o);
-  limbs.filter(l=>l.type==='amp').forEach(l=>{const u=limbAx(l),hw=limbW(l)*1.4+6,cx=l.w[0]+u[0]*3,cy=l.w[1]+u[1]*3,L=260,n=[-u[1],u[0]];
+  limbs.filter(l=>l.type==='amp').forEach(l=>{const u=limbAx(l),hw=bi.k==='a4'?limbW(l)*.62+2:limbW(l)*1.4+6,cx=l.w[0]+u[0]*3,cy=l.w[1]+u[1]*3,L=260,n=[-u[1],u[0]];
     const poly=[[cx+n[0]*hw,cy+n[1]*hw],[cx+n[0]*hw+u[0]*L,cy+n[1]*hw+u[1]*L],[cx-n[0]*hw+u[0]*L,cy-n[1]*hw+u[1]*L],[cx-n[0]*hw,cy-n[1]*hw]];
     const pth=c=>{c.beginPath();poly.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();};
     /* 只擦這條肢體本身（不擦到軀幹、褲子） */
     const [sm,smx]=mk();pth(smx);smx.fillStyle='#000';smx.fill();
-    if(typeof swpHit==='function'){const sd=smx.getImageData(0,0,W2,H2),dd=sd.data,gd=gm.getContext('2d').getImageData(0,0,W2,H2).data,sfx=l.w[0]<160?'R':'L',own=l.key&&l.key.indexOf('leg')===0?['th','ca']:['ua','fa'];
+    if(typeof swpHit==='function'&&bi.k!=='a4'){const sd=smx.getImageData(0,0,W2,H2),dd=sd.data,gd=gm.getContext('2d').getImageData(0,0,W2,H2).data,sfx=l.w[0]<160?'R':'L',own=l.key&&l.key.indexOf('leg')===0?['th','ca']:['ua','fa'];
       for(let i=3;i<dd.length;i+=4){if(!dd[i])continue;if(gd[i]){dd[i]=0;continue;}const q=(i-3)/4,k=swpHit((q%W2)/2,((q/W2)|0)/2);if(k&&!(own.some(a=>k===a+sfx)))dd[i]=0;}
       /* 補邊：肢體邊緣跟地面混色的像素也擦掉（往外擴 4px，只在這條肢體範圍內） */
       const E=new Uint8Array(W2*H2);for(let q=0;q<E.length;q++)E[q]=dd[q*4+3]?1:0;
@@ -1102,10 +1102,10 @@ function SS(name,cx,cy,sc){const r=AR[name];if(!r||!ATL.complete)return;sc=sc||1
   g.drawImage(ATL,r[0],r[1],r[2],r[3],Math.round(cx-w/2),Math.round(cy-h/2),w,h);}
 const BODYI={};if(typeof BODY_SRC!=='undefined')for(const k in BODY_SRC){BODYI[k]=new Image();BODYI[k].src=BODY_SRC[k];}
 /* A4 擔架、A5 急救毯：手腳姿勢不同，傷口座標還沒對好前先不用（USE_A45） */
-const USE_A45=false;
+const USE_A45=true;
 /* 褲子脫掉：WS 起，或鼠蹊大出血包紮起 */
 function pantsOff(){const no=QS[qi]?QS[qi].no:0,c=CASE();return no>=24||(!!(c&&c.J&&c.J.site==='groin')&&no>=13&&no<26);}
-function bodyImg(d){const k=d.rifle&&!d.rifleOff&&BODYI.a0?'a0':d.blanket&&BODYI.a5?'a5':USE_A45&&d.stretcher&&BODYI.a4?'a4':d.vestOff&&BODYI.a3?(pantsOff()&&BODYI.a8&&!shirtOn()?'a8':'a3'):d.helmOff&&BODYI.a2?'a2':'a1';const im=BODYI[k];return im&&im.complete&&im.width?{im,k}:null;}
+function bodyImg(d){const k=d.rifle&&!d.rifleOff&&BODYI.a0?'a0':d.blanket&&BODYI.a5?'a5':d.vestOff&&pantsOff()&&BODYI.a8&&!shirtOn()?'a8':USE_A45&&d.stretcher&&BODYI.a4?'a4':d.vestOff&&BODYI.a3?'a3':d.helmOff&&BODYI.a2?'a2':'a1';const im=BODYI[k];return im&&im.complete&&im.width?{im,k}:null;}
 function casualty(d,sh){
   const ox=(d.shiver&&Math.floor(t*14)%2)?1:0,oy=d.roll?Math.round(Math.sin(t*6)*3):0;
   g.save();g.translate(ox+(sh||0),oy);
@@ -1123,7 +1123,7 @@ function casualty(d,sh){
     g.imageSmoothingEnabled=false;}
   else{R('#8a6a48',0,0,BW,BH);}
   /* 還沒有 A3（卸背心）圖：先畫剪開的上衣、露出胸腹 */
-  if(d.vestOff&&!d.blanket&&(!bi||(bi.k!=='a3'&&bi.k!=='a8'))){
+  if(d.vestOff&&!d.blanket&&(!bi||(bi.k!=='a3'&&bi.k!=='a8'&&bi.k!=='a4'))){
     const sk=(c,pts)=>{g.fillStyle=c;g.beginPath();g.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=4)g.quadraticCurveTo(pts[i],pts[i+1],pts[i+2],pts[i+3]);g.closePath();g.fill();};
     /* 剪開的上衣往兩側攤開，露出胸腹（A3 圖到之前的暫用畫法） */
     sk('#3c4a2c',[112,72, 160,62,208,72, 214,130,206,186, 160,192,114,186, 106,130,112,72]);
@@ -1645,7 +1645,21 @@ function cp8(){if(CP8.src===CP)return CP8.cp;const C=CASE();
 function pddOn(bi){const C=CASE(),no=QS[qi]?QS[qi].no:0;return bi&&bi.k==='a8'&&C&&C.J&&C.J.site==='groin'&&(no>13||(no===13&&/seq|done/.test(mode)));}
 function drawPDD(){const im=ARTI.pddB,C=CASE();if(!im||!im.complete||!im.width)return;const [cx,cy]=bp(512,655),w=112,h=w*im.height/im.width,fl=C.J.side==='右';
   g.save();g.imageSmoothingEnabled=true;g.translate(cx,cy);if(fl)g.scale(-1,1);g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=2;g.shadowOffsetY=1;g.drawImage(im,-w/2,-h*.3,w,h);g.restore();}
-{const casualty0=casualty;casualty=function(d){const bi=bodyImg(d),s=CP;if(bi&&bi.k==='a8')CP=cp8();try{const r=casualty0.apply(this,arguments);if(pddOn(bi))drawPDD();return r;}finally{CP=s;}};}
+/* A4 擔架：手放身側、腿併攏 */
+const LIMB4={armR:{hi:bp(331,337),seg:{'上臂':bp(325,440),'前臂':bp(329,675)}},armL:{hi:bp(705,337),seg:{'上臂':bp(711,440),'前臂':bp(707,675)}},
+  legR:{hi:bp(452,700),seg:{'大腿':bp(452,825),'小腿':bp(458,1100)}},legL:{hi:bp(565,700),seg:{'大腿':bp(565,825),'小腿':bp(560,1100)}}};
+const JPT4={neck:{'':bp(540,200)},pit:{'右':bp(380,337),'左':bp(650,337)},groin:{'右':bp(440,690),'左':bp(586,690)}};
+const TPT4={chest:{'右':bp(440,345),'左':bp(590,345)},abd:{'':bp(512,520)}};
+let CP4={src:null,cp:null};
+function cp4(){if(CP4.src===CP)return CP4.cp;const C=CASE();
+  const m=l=>{if(!l||!l.key||!LIMB4[l.key])return l;const D=LIMB[l.key],segs=Object.keys(D.seg),seg=segs.find(k=>D.seg[k][1]===l.w[1]&&D.seg[k][0]===l.w[0])||segs[0],E=LIMB4[l.key],w=E.seg[seg];
+    return Object.assign({},l,{hi:E.hi,w,low:[Math.round(w[0]+(E.hi[0]-w[0])*.3),Math.round(w[1]+(E.hi[1]-w[1])*.3)]});};
+  const tp=t=>{if(!t||!t.pt)return t;for(const loc in TPT)for(const sd in TPT[loc])if(TPT[loc][sd][0]===t.pt[0]&&TPT[loc][sd][1]===t.pt[1])return Object.assign({},t,{pt:TPT4[loc][sd]});return t;};
+  const n=Object.assign({},CP,{tqs:CP.tqs.map(m),ex:m(CP.ex),torso:(CP.torso||[]).map(tp),front:(CP.front||[]).map(tp)});
+  if(C&&C.J&&CP.pack){const J=JPT4[C.J.site];n.pack=J[C.J.side]||J['']||CP.pack;}
+  if(CP.chest){const c2=tp({pt:CP.chest});n.chest=c2.pt;}
+  CP4={src:CP,cp:n};return n;}
+{const casualty0=casualty;casualty=function(d){const bi=bodyImg(d),s=CP;if(bi&&bi.k==='a8')CP=cp8();else if(bi&&bi.k==='a4')CP=cp4();try{const r=casualty0.apply(this,arguments);if(pddOn(bi))drawPDD();return r;}finally{CP=s;}};}
 
 /* ===== 野狼 開始畫面＋主手命名（start.js，接在 engine.js 之後、tracker.js 之前） ===== */
 let WOLF_STARTED=false;
