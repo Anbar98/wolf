@@ -1260,7 +1260,7 @@ const SETUP={
    hands={lx:100,ly:210,rx:220,ry:210};hs={x:160,y:260};if(Q.no===26){mode='tacIntro';truck={x:-120};}else mode='introT';}
 };
 function reset(){
-  guard=null;tomb=null;enemyU=null;bigTxt=null;deco={};truck=null;bullets=[];sparks=[];pools=[];stars=[];shell=[];t=0;enemyT=0;friendT=0;ended=false;fade=0;flashW=0;shake=0;bpool=null;
+  mfx=[];mfxMsg='';guard=null;tomb=null;enemyU=null;bigTxt=null;deco={};truck=null;bullets=[];sparks=[];pools=[];stars=[];shell=[];t=0;enemyT=0;friendT=0;ended=false;fade=0;flashW=0;shake=0;bpool=null;
   bubble(bB);bubble(bP);setBanner('');
   const Q=QS[qi];(SETUP[Q.sc]||SETUP.fp)(Q);
   document.getElementById('title').textContent=Q.title;document.getElementById('q').textContent=Q.q;
@@ -1282,8 +1282,8 @@ function update(dt){
   switch(mode){
   case 'intro':enemyFire(dt,.35);
     if(t<.5){player.x+=14*dt;buddy.x+=14*dt;guard.x+=14*dt;player.pose=buddy.pose=guard.pose=(Math.floor(t*6)%2)?'hero1':'hero2';}
-    else{player.pose='hero0';guard.pose=t>.8?'gok0':'hero0';const k=Math.min(5,Math.floor((t-.5)/.11));buddy.pose='hitA'+k;if(k===1&&!buddy.hit){buddy.hit=1;flashW=.25;}
-      if(k>=3&&!bpool)bpool=addPool(buddy.x-7,GY,10,2);setBanner('同袍中彈倒地！');}
+    else{player.pose='hero0';guard.pose=t>.8?'gok0':'hero0';const k=Math.min(5,Math.floor((t-.5)/.11));buddy.pose='hitA'+k;if(k===1&&!buddy.hit){buddy.hit=1;flashW=.25;mechFX(buddy.x,GY);}
+      if(k>=3&&!bpool)bpool=addPool(buddy.x-7,GY,10,2);setBanner(mfxMsg?mfxMsg+'同袍倒地！':'同袍中彈倒地！');}
     if(t>1.5)toWait();break;
   case 'intro2':moan();setBanner('敵火暫歇');if(t>1.1)toWait();break;
   case 'intro3':{bubble(bB);
@@ -1386,7 +1386,7 @@ function update(dt){
   for(const b of bullets){b.x+=b.vx*dt;if(b.e&&b.y>GY-4&&Math.random()<.02){b.dead=1;}
     if(b.x<cam-10||b.x>cam+W+10)b.dead=1;}
   bullets=bullets.filter(b=>!b.dead);
-  for(const s of sparks)s.life-=dt;sparks=sparks.filter(s=>s.life>0);
+  for(const s of sparks)s.life-=dt;sparks=sparks.filter(s=>s.life>0);mfxStep(dt);
   for(const s of shell){s.x+=s.vx*dt;s.vy+=200*dt;s.y+=s.vy*dt;s.l-=dt;}shell=shell.filter(s=>s.l>0);
   for(const s of stars){s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=60*dt;s.l-=dt;}stars=stars.filter(s=>s.l>0);
   for(const p of pools)if(p.w<p.max)p.w+=dt*(view==='fp'?14:4);
@@ -1413,6 +1413,7 @@ function draw(){
     for(const b of bullets){const x=b.x-cam;R(b.e?'#ffd23f':'#fff3a0',x,b.y,5,1);R(b.e?'rgba(255,210,63,.4)':'rgba(255,243,160,.4)',x+(b.vx<0?5:-4),b.y,4,1);}
     for(const s of shell)R('#d9b44a',s.x-cam,s.y,2,1);
     for(const s of sparks)R(s.c,s.x-(mode==='tacIntro'?0:cam)-s.s/2,s.y-s.s/2,s.s,s.s);
+    mfxDraw();
   }else{
     const no=QS[qi].no,tac=no>=26;fpScene(tac);g.save();g.translate(0,-Math.round(camY));drawPools();casualty(deco);swpDraw();g.restore();
     fpHud();
@@ -1444,6 +1445,7 @@ function draw(){
       R('rgba(0,0,0,.55)',x-3,y-3,w+6,h+20);R('#e8e0c8',x-1,y-1,w+2,h+2);g.imageSmoothingEnabled=true;g.drawImage(im,x,y,w,h);g.imageSmoothingEnabled=false;
       g.textAlign='center';g.font='bold 9px "Noto Sans TC",sans-serif';g.fillStyle='#fff';g.fillText(fk==='neck'?'兩指摸頸動脈（氣管旁）':'兩指摸橈動脈（手腕拇指側）',x+w/2,y+h+12);}}
     for(const s of sparks)R(s.c,s.x-s.s/2,s.y-s.s/2,s.s,s.s);
+    evacMedic(no);
   }
   for(const s of stars){R('#ffe066',s.x-1,s.y,3,1);R('#ffe066',s.x,s.y-1,1,3);}
   g.restore();
@@ -1660,6 +1662,63 @@ function cp4(){if(CP4.src===CP)return CP4.cp;const C=CASE();
   if(CP.chest){const c2=tp({pt:CP.chest});n.chest=c2.pt;}
   CP4={src:CP,cp:n};return n;}
 {const casualty0=casualty;casualty=function(d){const bi=bodyImg(d),s=CP;if(bi&&bi.k==='a8')CP=cp8();else if(bi&&bi.k==='a4')CP=cp4();try{const r=casualty0.apply(this,arguments);if(pddOn(bi))drawPDD();return r;}finally{CP=s;}};}
+
+/* ===== 第 1 題開場：依受傷機轉加特效 ===== */
+var mfx=[];
+function mfxAdd(o){mfx.push(Object.assign({vx:0,vy:0,gr:0,life:.6,l0:.6,s:3,c:'#fff',grow:0},o,{l0:o.life||.6}));}
+function mfxStep(dt){for(const p of mfx){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.gr*dt;p.s+=p.grow*dt;p.life-=dt;if(p.floor&&p.y>GY){p.y=GY;p.vy*=-.3;p.vx*=.6;}}mfx=mfx.filter(p=>p.life>0);}
+function mfxDraw(){if(!mfx.length)return;const ox=mode==='tacIntro'?0:cam;g.save();
+  for(const p of mfx){const a=Math.max(0,Math.min(1,p.life/p.l0));g.globalAlpha=p.fade?a:1;g.fillStyle=p.c;
+    if(p.round){g.beginPath();g.arc(p.x-ox,p.y,p.s,0,Math.PI*2);g.fill();}
+    else if(p.rod){g.save();g.translate(p.x-ox,p.y);g.rotate(p.rot+=.3);g.fillRect(-p.s,-0.8,p.s*2,1.6);g.restore();}
+    else g.fillRect(Math.round(p.x-ox-p.s/2),Math.round(p.y-p.s/2),p.s,p.s);}
+  g.restore();}
+function mechFX(x,gy){const C=typeof CASE==='function'?CASE():null,M=(C&&C.mech)||['槍傷'],has=k=>M.some(m=>m.indexOf(k)>=0),R2=Math.random;
+  const boom=has('砲彈')||has('火箭彈')||has('手榴彈')||has('土製炸彈')||has('地雷');
+  const msg=[];
+  if(boom){shake=.6;flashW=.6;
+    for(let i=0;i<26;i++){const a=-Math.PI*R2(),v=60+R2()*140;mfxAdd({x,y:gy-6,vx:Math.cos(a)*v,vy:Math.sin(a)*v,gr:160,life:.5+R2()*.4,s:2+R2()*2,c:R2()<.5?'#ffd23f':'#ff7a1a',fade:1});}
+    for(let i=0;i<10;i++)mfxAdd({x:x+(R2()-.5)*20,y:gy-8-R2()*10,vx:(R2()-.5)*20,vy:-15-R2()*20,life:1.6,s:5+R2()*4,grow:6,c:'rgba(70,64,58,.75)',round:1,fade:1});
+    for(let i=0;i<12;i++){const a=-Math.PI*R2();mfxAdd({x,y:gy-4,vx:Math.cos(a)*120,vy:Math.sin(a)*120-30,gr:300,life:1.2,s:2,c:'#6b5236',floor:1});}
+    msg.push(has('地雷')?'踩到地雷爆炸！':has('手榴彈')?'手榴彈在旁邊爆炸！':has('土製炸彈')?'路邊土製炸彈爆炸！':'砲彈在附近爆炸！');}
+  if(has('鈍器')||has('穿刺')){for(let i=0;i<9;i++){const a=-Math.PI*(.15+R2()*.7);mfxAdd({x:x+8,y:gy-10,vx:Math.cos(a)*(90+R2()*90),vy:Math.sin(a)*(90+R2()*90),gr:260,life:1.1,s:4+R2()*3,c:'#5b5f63',rod:1,rot:R2()*3,floor:1});}msg.push('碎片、鋼筋四散！');}
+  if(has('燒燙')){for(let i=0;i<36;i++)mfxAdd({x:x+(R2()-.5)*16,y:gy-2,vx:(R2()-.5)*10,vy:-25-R2()*35,life:.5+R2()*1.2,s:2+R2()*2,c:R2()<.4?'#ffe066':R2()<.7?'#ff8c1a':'#d8331f',fade:1});msg.push('起火燃燒！');}
+  if(has('車禍')){shake=Math.max(shake,.5);for(let i=0;i<14;i++)mfxAdd({x:x-10+R2()*20,y:gy-2,vx:(R2()-.5)*60,vy:-20-R2()*30,life:1.2,s:4+R2()*4,grow:5,c:'rgba(150,130,100,.6)',round:1,fade:1});msg.push('車輛翻覆！');}
+  if(has('摔傷')){for(let i=0;i<10;i++)mfxAdd({x:x+(R2()-.5)*24,y:gy-1,vx:(R2()-.5)*40,vy:-10-R2()*15,life:1,s:3+R2()*3,grow:4,c:'rgba(184,169,120,.6)',round:1,fade:1});if(!boom)msg.push('被震倒摔落！');}
+  if(msg.length)mfxMsg=msg.join('');}
+var mfxMsg='';
+
+/* ===== #29–#32 傷票／交接答錯：後送醫護兵特寫（看不懂皺眉／搖頭） ===== */
+var medT0=0,medQ=-1;
+function evacMedic(no){
+  if(!(no>=29&&no<=32)||picked===null||!/seq|done/.test(mode)){medQ=-1;return;}
+  const o=OPTS()[picked];if(!o||o.ok){medQ=-1;return;}
+  if(medQ!==qi){medQ=qi;medT0=performance.now();}
+  const e=(performance.now()-medT0)/1000;if(e<0.9)return;const k=e-0.9;
+  const shakeK=(no===30||no===30.5||no===32),say=no===29?'這畫的是哪裡？看不懂…':no===31?'這是幾點量的？':no===32?'這樣我要重新評估…':'處置勾錯了，要重填…';
+  const slide=Math.min(1,k/0.25),w=78,h=74,x=Math.round(W-w-6+(1-slide)*(w+10)),y=no===31?16:H-h-30;
+  R('rgba(0,0,0,.6)',x-2,y-2,w+4,h+26);R('#e8e0c8',x-1,y-1,w+2,h+2);R('#5d7a8c',x,y,w,h);R('#4d6878',x,y+h-22,w,22);
+  const dx=shakeK?Math.round(Math.sin(k*16)*3*Math.max(0,1-((k%1.6)/1.0))):0,cx=x+w/2+dx,hy=y+12;
+  /* 身體＋臂章 */
+  R('#4b5a35',cx-24,y+h-18,48,18);R('#3d4a2b',cx-24,y+h-18,48,2);R('#fff',cx+12,y+h-14,9,9);R('#c62828',cx+15,y+h-13,3,7);R('#c62828',cx+13,y+h-11,7,3);
+  /* 脖子、臉 */
+  R('#c99772',cx-6,hy+38,12,8);R('#e0b48a',cx-16,hy+12,32,30);R('#d3a57c',cx-16,hy+36,32,6);R('#e0b48a',cx-18,hy+20,2,8);R('#e0b48a',cx+16,hy+20,2,8);
+  /* 頭盔＋紅十字 */
+  R('#55683a',cx-19,hy,38,14);R('#55683a',cx-15,hy-4,30,4);R('#46572f',cx-20,hy+12,40,4);R('#fff',cx-5,hy-2,10,10);R('#c62828',cx-1,hy-1,2,8);R('#c62828',cx-4,hy+2,8,2);
+  /* 眉毛：皺眉（內側往下） */
+  const fr=Math.min(1,k/0.3);R('#3a2a1e',cx-12,hy+19,4,2);R('#3a2a1e',cx-8,hy+19+Math.round(fr),3,2);R('#3a2a1e',cx+8,hy+19,4,2);R('#3a2a1e',cx+5,hy+19+Math.round(fr),3,2);
+  R('#3a2a1e',cx-1,hy+20,1,3);R('#3a2a1e',cx+1,hy+20,1,3);
+  /* 眼睛（瞇） */
+  const look=shakeK?0:Math.round(Math.sin(k*3));R('#222',cx-10+look,hy+24,4,2);R('#222',cx+6+look,hy+24,4,2);
+  /* 鼻、嘴 */
+  R('#c08a64',cx-1,hy+27,2,4);if(shakeK){R('#7a3b2e',cx-5,hy+34,10,2);}else{R('#7a3b2e',cx-5,hy+35,4,1);R('#7a3b2e',cx-1,hy+34,6,1);}
+  /* 汗滴／問號 */
+  g.textAlign='center';g.font='bold 13px "Noto Sans TC",sans-serif';
+  if(!shakeK){const b=Math.sin(k*6)*1.5;g.fillStyle='#ffd23f';g.fillText('?',x+10,y+18+b);if(k>0.4)g.fillText('?',x+w-10,y+24-b);}
+  else{g.fillStyle='#ff5252';g.font='bold 14px "Noto Sans TC",sans-serif';g.fillText('✕',x+11,y+18);R('#9fd3ff',cx+18,hy+16,2,3);R('#9fd3ff',cx+18,hy+19,3,2);}
+  g.font='bold 8px "Noto Sans TC",sans-serif';g.fillStyle='#fff';g.fillText('後送醫護兵',x+w/2,y+h+9);
+  g.fillStyle='#ffe082';g.fillText(say,x+w/2-(say.length>10?4:0),y+h+20);
+}
 
 /* ===== 野狼 開始畫面＋主手命名（start.js，接在 engine.js 之後、tracker.js 之前） ===== */
 let WOLF_STARTED=false;
