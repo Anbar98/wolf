@@ -56,7 +56,7 @@ footer{font-size:.82rem;color:var(--muted)}
 .row{display:flex;gap:10px;margin-top:10px}
 .sweep{display:flex;flex-direction:column;gap:8px;align-items:center}.sweep-svg{width:min(260px,70vw);height:auto;touch-action:manipulation}.sweep .btn{max-width:320px}
 .ticket{border:2px solid #1d221c;border-radius:4px;background:#fbfaf3;color:#1d221c;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}.tk-h{font-weight:900;text-align:center;border-bottom:2px solid #1d221c;padding-bottom:4px}.tk-s{font-size:12px;color:#555}.tk-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border-bottom:1px solid #bbb;padding:4px 0}.tk-l{font-weight:700;min-width:5em}.tk-c{all:unset;cursor:pointer;display:inline-flex;gap:3px;align-items:center;padding:2px 4px;border-radius:4px}.tk-c.on{background:#e8e2c0}.tk-c.right{outline:2px solid #2f7a3a}.tk-c.wrong{outline:2px solid #b3261e;background:#fbe9e7}.tk-b{font-size:16px}
-.rec[hidden]{display:none!important}.rec{font-size:13px;background:#fff8d6;color:#3a3000;border:1px dashed #b39b2e;border-radius:6px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:2px 12px}.body-svg{width:100%;max-width:420px;height:auto;align-self:center}.body-fig{max-width:300px;background:#fff;border:1px solid #ccc;border-radius:6px}.tk-cap{font-weight:800;text-align:center;font-size:.95rem;margin-top:6px}.tk-slot{display:flex;flex-direction:column;gap:6px}.tk-row[hidden]{display:none!important}.mopt .key,.tk-c .tk-b{display:inline-flex;flex:none;width:28px;height:28px;border:2.5px solid currentColor;border-radius:6px;align-items:center;justify-content:center;font-size:0!important;background:#fff;color:#3a4a2a;margin-right:8px;vertical-align:middle}.mopt.on .key::after,.tk-c.on .tk-b::after{content:'✓';font-size:22px;font-weight:900;color:#2e7d32;line-height:1}.mopt{align-items:center}.tk-in{font:inherit;padding:2px 6px;border:1px solid #999;border-radius:4px;background:#fff;color:#111}
+.rec[hidden]{display:none!important}.rec{font-size:13px;background:#fff8d6;color:#3a3000;border:1px dashed #b39b2e;border-radius:6px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:2px 12px}.body-svg{width:100%;max-width:420px;height:auto;align-self:center}.body-fig{max-width:300px;background:#fff;border:1px solid #ccc;border-radius:6px}.tk-cap{font-weight:800;text-align:center;font-size:.95rem;margin-top:6px}.tk-slot{display:flex;flex-direction:column;gap:6px}.tk-row[hidden]{display:none!important}.mopt .key,.tk-c .tk-b{display:inline-flex;flex:none;width:28px;height:28px;border:2.5px solid currentColor;border-radius:6px;align-items:center;justify-content:center;font-size:0!important;background:#fff;color:#3a4a2a;margin-right:8px;vertical-align:middle}.mopt.on .key::after,.tk-c.on .tk-b::after{content:'✓';font-size:22px;font-weight:900;color:#2e7d32;line-height:1}.mopt{align-items:center}.nopt{display:flex;gap:10px;cursor:pointer}.nsel{flex:none;width:58px;height:40px;font-size:1.15rem;font-weight:900;text-align:center;border:2.5px solid #3a4a2a;border-radius:6px;background:#fff;color:#2e7d32}.nfix{font-style:normal;font-weight:800;color:#b3261e;margin-left:auto}.tk-in{font:inherit;padding:2px 6px;border:1px solid #999;border-radius:4px;background:#fff;color:#111}
 .sum h3{margin:6px 0}.sum table{width:100%;border-collapse:collapse;font-size:14px}.sum td{border-bottom:1px solid #8884;padding:4px 6px;vertical-align:top}.sum small{opacity:.8}.wcard{display:flex;gap:10px;align-items:center;border:2px solid #b39b2e;border-radius:8px;padding:8px;margin:8px 0;background:#fff8d6;color:#3a3000}.wface{width:56px;height:56px;display:grid;place-items:center;background:#3a4330;color:#fff;font-weight:900;border-radius:6px;flex:none}.wgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}.wc{font-size:11px;text-align:center;padding:3px 0;border-radius:4px;background:#8883}.wc.got{background:#cdd4c4;color:#223}.wc.now{outline:2px solid #b3261e}
 .multi{display:flex;flex-direction:column;gap:8px}.mopt.on{border-color:var(--accent)}
 .pickcase{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pickcase select,.pickcase button{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
@@ -565,9 +565,9 @@ function wolfBuildQS(C){
   const front=C.torso.filter(t=>t.loc!=='back'),back=C.torso.filter(t=>t.loc==='back');
   const openL=L.filter(l=>l.type==='open'),ampL=L.filter(l=>l.type==='amp');
   /* 已做處置 */
-  const doneMove=[];if(C.hasTQ)doneMove.push('止血帶');if(J)doneMove.push('填塞');if(C.seal)doneMove.push('胸封');
+  const doneMove=[];if(C.hasTQ)doneMove.push('止血帶');if(J)doneMove.push('填塞');if(C.seal||C.torso.some(t=>t.loc==='abd'&&WOLF_T[t.type][3]))doneMove.push('胸封');
   const T=[];if(C.hasTQ)T.push('止血帶');if(J)T.push('填塞');T.push('鼻咽');if(C.seal)T.push('胸封');if(C.torso.some(t=>t.type==='stab'))T.push('固定穿刺物');
-  if(C.torso.some(t=>t.loc==='abd'&&WOLF_T[t.type][3]&&t.type!=='stab'))T.push('腹部紗布覆蓋');if(C.seal)T.push('針刺減壓');
+  if(!C.seal&&C.torso.some(t=>t.loc==='abd'&&WOLF_T[t.type][3]))T.push('胸封');if(C.seal)T.push('針刺減壓');
   const tName=t=>t.name+WOLF_T[t.type][0];
   const Ic=(J?[J.name+'出血']:[]).concat(L.map(l=>l.name+'大出血'),C.torso.map(tName));   /* C 結束：四肢只知道大出血 */
   const If=C.torso.map(tName).concat(L.map(l=>l.label),C.extra?[C.extra.label]:[],J?[J.name+'出血']:[]);   /* TACEVAC：全部傷情 */
@@ -661,18 +661,14 @@ function wolfBuildQS(C){
       {t:'貼胸封，防開放性氣胸',ok:0,r:'沒有開放傷口，胸封用不上',d:'dim',exp:nm+'沒有開放性傷口，不需要胸封。'},
       t.loc==='abd'?{t:'紗布加壓包紮',ok:0,r:'沒有傷口，不用包紮',d:'dim',exp:nm+'沒有開放性傷口，記錄傷票即可。'}
         :{t:'針刺減壓，防張力性氣胸',ok:0,r:'還沒有張力性氣胸徵象',d:'dim',exp:'沒有張力性氣胸徵象，不能針刺減壓。'}];}
-    else if(t.type==='stab'&&t.loc==='abd'){pt='腹部穿刺物：用紗布繃帶捲固定，不可拔出。';opts=[
-      {t:'紗布繃帶捲固定，不可拔出',ok:1,r:'穿刺物固定好',d:'bandage',exp:'穿刺物可能壓住血管，固定好、不可拔出。'},
-      {t:'拔出穿刺物，再包紮',ok:0,r:'一拔出就大量出血！',d:'bleed dim',exp:'穿刺物可能壓住血管，拔出會大出血。'},
-      {t:'貼胸封',ok:0,r:'腹部用不上胸封',d:'dim',exp:'胸封用在胸部和背部，腹部穿刺物要固定。'}];}
-    else if(t.loc==='abd'){pt='腹部開放性傷口：紗布覆蓋包紮。';opts=[
-      {t:'紗布覆蓋傷口包紮',ok:1,r:'紗布覆蓋好',d:'bandage',exp:'腹部開放性傷口用紗布覆蓋包紮。'},
-      {t:'貼胸封，防開放性氣胸',ok:0,r:'腹部用不上胸封',d:'dim',exp:'胸封用在胸部和背部，腹部傷口用紗布覆蓋包紮。'},
-      {t:'手指伸進去檢查深度',ok:0,r:'傷口更容易感染出血！',d:'bleed dim',exp:'不可探查傷口，紗布覆蓋包紮即可。'}];}
-    else if(t.type==='stab'){pt='胸背穿刺物：先貼胸封，再用紗布繃帶捲固定，不可拔出。';opts=[
+    else if(t.type==='stab'){pt=(t.loc==='abd'?'腹部':'胸背')+'穿刺物：先貼胸封，再用紗布繃帶捲固定，不可拔出。';opts=[
       {t:'貼胸封，紗布繃帶捲固定',ok:1,r:'胸封＋固定穿刺物',d:'seal',exp:'先貼胸封封住傷口，再用紗布繃帶捲固定穿刺物，不可拔出。'},
       {t:'拔出穿刺物，再貼胸封',ok:0,r:'一拔出就大量出血！',d:'bleed dim',exp:'穿刺物可能壓住血管，拔出會大出血，要固定、不可拔。'},
-      {t:'只用紗布繃帶捲固定',ok:0,r:'空氣從傷口進出！',d:'dim',exp:'胸背開放性傷口要先貼胸封，再固定穿刺物。'}];}
+      {t:'只用紗布繃帶捲固定',ok:0,r:t.loc==='abd'?'傷口沒封住！':'空氣從傷口進出！',d:'dim',exp:(t.loc==='abd'?'腹部':'胸背')+'開放性傷口要先貼胸封，再固定穿刺物。'}];}
+    else if(t.loc==='abd'){pt='腹部開放性傷口（'+nm+'）：一樣貼胸封；只有燒燙傷才用紗布覆蓋。';opts=[
+      {t:'貼胸封，封住傷口',ok:1,r:'貼上胸封',d:'seal',exp:'腹部開放性傷口一樣要貼胸封；**只有燒燙傷才用紗布覆蓋**。'},
+      {t:'紗布覆蓋傷口包紮',ok:0,r:'傷口沒封住！',d:'dim',exp:'腹部開放性傷口一樣要**貼胸封**；紗布覆蓋是燒燙傷的處置。'},
+      {t:'手指伸進去檢查深度',ok:0,r:'傷口更容易感染出血！',d:'bleed dim',exp:'不可探查傷口，直接貼胸封。'}];}
     else{pt='胸背開放性傷口（'+nm+'）：貼胸封。';opts=[
       {t:'貼胸封，防開放性氣胸',ok:1,r:'貼上胸封',d:'seal',exp:'胸背開放性傷口要貼胸封。'},
       {t:'蓋紗布，防傷口感染',ok:0,r:'空氣還是從傷口進出！',d:'dim',exp:'紗布無法封住胸背傷口。'},
@@ -750,9 +746,9 @@ function wolfBuildQS(C){
   const NL=[['西子灣，座標(1234,2234)',1],['呼號衛勤05，頻率98.5',2],['緊急傷患 1 名',3],['需要救護直升機、擔架及CLS包',4],['擔架傷患 1 名',5],['現場無敵情威脅',6],['紅色反光板標示',7],['傷患為我國軍人 1 名',8],['地勢平坦，無化生放核',9]];
   const nineQ=(no,phase,title,sit,lines,q)=>{const pool=NL.filter(x=>!lines.includes(x[1])).sort(()=>Math.random()-.5).slice(0,8-lines.length);
     return {no,phase,title,ui:'multi',sit,q,pt:'9-Line：1 座標、2 呼號頻率、3 傷情、4 特殊裝備、5 運輸類型、6 安全、7 標示、8 身分、9 地形與化生放核。',
-      choices:NL.filter(x=>lines.includes(x[1])).concat(pool).sort(()=>Math.random()-.5).map(x=>[x[0],lines.includes(x[1])?1:0,x[1]+' 線']),
+      choices:NL.filter(x=>lines.includes(x[1])).concat(pool).sort(()=>Math.random()-.5).map(x=>[x[0],lines.includes(x[1])?1:0,x[1]+' 線',x[1]]),
       opts:[{t:'都選對了',ok:1,r:'回報正確',exp:''},{t:'選得不完全對',ok:0,r:'回報有錯',d:'dim',exp:''}]};};
-  add(nineQ(19.1,TFC,'C 結束回報 9-Line','循環評估完，你要開始回報。',[3,4,5],'C 結束要報 9-Line 的 3、4、5 線，是哪些內容？（複選）'));
+  {const q=nineQ(19.1,TFC,'C 結束回報 9-Line','循環評估完，你要開始回報。',[3,4,5],'C 結束要報 9-Line 的哪些內容？（複選，再選是第幾線）');q.nums=[3,4,5];add(q);}
   /* C 結束 MIST */
   const M=C.mech.join('、');
   {const q=B(19.4);q.opts=[{t:'M：'+M,ok:1,r:'M：受傷機轉',exp:'9-Line 報完，接著依 MIST 先報 M 受傷機轉。'},
@@ -842,7 +838,7 @@ function wolfBuildQS(C){
       rows:[['C 止血帶',[['四肢',C.hasTQ,why(C.hasTQ,'有綁四肢止血帶','沒有綁止血帶')],['交界處',0,'交界處是填塞，不是止血帶'],['軀幹',0,'沒有用']]],
         ['填塞物',[['止血紗布',!!J,why(J,'交界處有填塞','沒有填塞')],['彈性繃帶',0,'填塞用的是止血紗布'],['其他',0,'沒有用']]],
         ['A 呼吸道',[['鼻咽管',1,'有置入鼻咽'],['氣切',0,'不是 CLS 的處置'],['氣管內管',0,'不是 CLS 的處置'],['聲門上呼吸道',0,'不是 CLS 的處置']]],
-        ['B 呼吸',[['減壓針',C.seal,why(C.seal,'有針刺減壓','沒有做針刺減壓')],['胸封貼片',C.seal,why(C.seal,'有貼胸封','沒有貼胸封')],['氧氣',0,'沒有給氧'],['胸管',0,'不是 CLS 的處置']]],
+        ['B 呼吸',[['減壓針',C.seal,why(C.seal,'有針刺減壓','沒有做針刺減壓')],['胸封貼片',C.seal||C.torso.some(t=>WOLF_T[t.type][3]),why(C.seal||C.torso.some(t=>WOLF_T[t.type][3]),'有貼胸封','沒有貼胸封')],['氧氣',0,'沒有給氧'],['胸管',0,'不是 CLS 的處置']]],
         ['其他',[['戰傷藥包',med,why(med,'傷患有服藥',(C.avpu==='A'||C.avpu==='V')?'傷患拒絕服藥':'意識不清沒有給藥')],['護眼罩（左）',eye==='左',why(eye==='左','左眼有蓋眼罩','受傷的不是左眼')],['護眼罩（右）',eye==='右',why(eye==='右','右眼有蓋眼罩','受傷的不是右眼')],
           ['骨折固定板（軟式護木）',!!anyFx,why(anyFx,'有固定骨折','沒有用護木固定')],['保暖措施',1,'有蓋保溫毯']]]],
       opts:[{t:'傷票處置欄填寫正確',ok:1,r:'處置欄填寫正確',d:'card',exp:''},{t:'傷票處置欄有錯',ok:0,r:'處置欄有錯',d:'dim',exp:''}]});}
@@ -901,7 +897,22 @@ function wolfBuildQS(C){
       {t:'確認加壓 3 分鐘，'+MB[1],ok:0,r:J.part+'沒有確實加壓',d:'dim',exp:MB[2]}];}}
   wolfExp(out);
   return out;}
-function wolfMultiUI(Q,el){el.innerHTML='';const sel=new Set(),box=document.createElement('div');box.className='multi';if(Q.head)box.innerHTML=Q.head;
+/* 9-Line：選要報的內容，再用下拉選單選第幾線（不打勾，顯示數字） */
+function wolfNumUI(Q,el){el.innerHTML='';const box=document.createElement('div');box.className='multi';
+  const hd=document.createElement('div');hd.className='tk-s';hd.textContent='點方框選第幾線（'+Q.nums.join('、')+'），不用報的維持「－」。';box.appendChild(hd);
+  const rows=Q.choices.map((c,i)=>{const b=document.createElement('label');b.className='mopt nopt';
+    const sel=document.createElement('select');sel.className='nsel';sel.setAttribute('aria-label',c[0]+' 是第幾線');['－'].concat(Q.nums).forEach(n=>{const o=document.createElement('option');o.value=n==='－'?'':n;o.textContent=n;sel.appendChild(o);});
+    sel.onchange=()=>b.classList.toggle('on',!!sel.value);const tx=document.createElement('span');tx.textContent=c[0];b.appendChild(sel);b.appendChild(tx);box.appendChild(b);return {b,sel,c};});
+  const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='確認';
+  go.onclick=()=>{const miss=[],wrongN=[],extra=[];
+    rows.forEach(r=>{const v=+r.sel.value||0,want=r.c[1]?r.c[3]:0;r.sel.disabled=true;
+      if(want&&!v)miss.push(r.c);else if(want&&v!==want)wrongN.push(r.c);else if(!want&&v)extra.push(r.c);
+      if(want){r.b.classList.add(v===want?'right':'wrong');if(v!==want){const h=document.createElement('em');h.className='nfix';h.textContent='→ 第 '+want+' 線';r.b.appendChild(h);}}else if(v)r.b.classList.add('wrong');});
+    go.disabled=true;const pass=Q.opts.find(o=>o.ok),fail=Q.opts.find(o=>!o.ok);pass.exp=Q.pt;
+    fail.exp=(miss.length?'漏報：'+miss.map(c=>c[0]+'（第 '+c[3]+' 線）').join('、')+'。':'')+(wrongN.length?'線號錯：'+wrongN.map(c=>c[0]+' 是第 '+c[3]+' 線').join('、')+'。':'')+(extra.length?'C 結束不用報：'+extra.map(c=>c[0]+'（第 '+c[3]+' 線）').join('、')+'。':'');
+    pick(Q.opts.indexOf(miss.length||wrongN.length||extra.length?fail:pass));};
+  box.appendChild(go);el.appendChild(box);const ph=document.createElement('span');ph.hidden=true;el.appendChild(ph);return true;}
+function wolfMultiUI(Q,el){if(Q.nums)return wolfNumUI(Q,el);el.innerHTML='';const sel=new Set(),box=document.createElement('div');box.className='multi';if(Q.head)box.innerHTML=Q.head;
   const btns=Q.choices.map((c,i)=>{const b=document.createElement('button');b.type='button';b.className='mopt';b.innerHTML='<span class="key">☐</span><span></span>';b.lastChild.textContent=c[0];
     b.onclick=()=>{sel.has(i)?sel.delete(i):sel.add(i);b.firstChild.textContent=sel.has(i)?'☑':'☐';b.classList.toggle('on',sel.has(i));};box.appendChild(b);return b;});
   const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='確認';
@@ -1164,6 +1175,7 @@ function casualty(d,sh){
       const done=w.type==='burn'?(d.burnDone||(txNow&&cur[0]==='burn')):(fD[i]||(txNow&&cur[0]==='f'&&cur[1]===i));
       if(!done||w.type==='bruise'||w.type==='abr'){torsoWound(w);return;}
       if(w.seal){torsoWound(w);if(w.type==='stab')stabDressing(x,y);chestSeal(x,y);}
+      else if(w.loc==='abd'&&w.type!=='burn'){torsoWound(w);if(w.type==='stab')stabDressing(x,y);chestSeal(x,y);}
       else if(w.type==='stab'){torsoWound(w);stabDressing(x,y);}
       else gauzePad(x,y,w.type==='burn'?22:20,w.type==='burn'?17:15);});
     if(d.needle&&CP.seal){const nx=ch[0]+(ch[0]<160?-6:6),ny=ch[1]-14;needleCath(nx,ny);}
@@ -1190,6 +1202,7 @@ const HSPR={tq:'fph0',tq2:'fph0',amp:'fph0',open:'fph0',lw0:'fph1',lw1:'fph1',lw
 /* 新版第一人稱雙手（E1 空手、E2 直接加壓、E3 剪衣服、E4 轉絞棒） */
 const EH_SLV={e1:[[0,.24],[.76,.99]],e2:[[0,.36],[.5,1]],e3:[[0,.2],[.82,1]],e4:[[0,.24],[.79,1]]};
 function handArt(fk){const no=QS[qi]?QS[qi].no:0;
+  if(no===6.7)return 'e3';
   if(fk==='tq'||fk==='tq2'||fk==='amp'||fk==='open')return 'e4';
   if(fk==='pit'&&(no===7||no===8))return 'e2';
   if(no===9&&fk==='mouth')return 'e1';
@@ -1204,7 +1217,8 @@ function drawHandArt(k,fk,working){const im=ARTI[k];if(!im||!im.complete||!im.wi
   if(bt<H){const sl=Math.round(im.height*.12);g.drawImage(im,0,im.height-sl,im.width,sl,x0,bt-1,w,H-bt+3);}
   g.drawImage(im,x0,y0,w,h);g.restore();return true;}
 function drawHands(fk,working){
-  const ek=handArt(fk);if(ek&&drawHandArt(ek,fk,working)){if(QS[qi].no===9&&fk==='mouth'){const im=ARTI.npa;if(im&&im.complete&&im.width){const w=58,h=w*im.height/im.width;g.save();g.imageSmoothingEnabled=true;const nz=P.nose||[hs.x,hs.y],sl=Math.max(0,1-t*.8);g.translate(nz[0]+4+sl*30,nz[1]-camY-2-sl*14);g.rotate(-.45);g.drawImage(im,-4,-h*.62,w,h);g.restore();}}return;}
+  if(noHands(working))return;
+  const ek=handArt(fk);if(ek&&drawHandArt(ek,fk,working)){if(QS[qi].no===9&&fk==='mouth'&&working&&picked!==null&&OPTS()[picked]&&OPTS()[picked].ok){const im=ARTI.npa;if(im&&im.complete&&im.width){const w=58,h=w*im.height/im.width;g.save();g.imageSmoothingEnabled=true;const nz=P.nose||[hs.x,hs.y],sl=Math.max(0,1-t*.8);g.translate(nz[0]+4+sl*30,nz[1]-camY-2-sl*14);g.rotate(-.45);g.drawImage(im,-4,-h*.62,w,h);g.restore();}}return;}
   const n=HSPR[fk];if(!n){drawHandsOld(fk,working,'');return;}
   const big=fk==='cardBig'||fk==='cardGive',cim=big?cardImg():null,r=cim?[0,0,cim.width,cim.height]:AR[n],sc=cim?1:big?1.7:1,w=r[2]*sc,h=r[3]*sc;
   let tx,ty;
@@ -1425,7 +1439,7 @@ function draw(){
     for(const s of sparks)R(s.c,s.x-(mode==='tacIntro'?0:cam)-s.s/2,s.y-s.s/2,s.s,s.s);
     mfxDraw();
   }else{
-    const no=QS[qi].no,tac=no>=26;fpScene(tac);g.save();g.translate(0,-Math.round(camY));drawPools();casualty(deco);swpDraw();g.restore();
+    const no=QS[qi].no,tac=no>=26;fpScene(tac);g.save();g.translate(0,-Math.round(camY));drawPools();casualty(deco);if(no===6.6)tqGlow();swpDraw();g.restore();
     fpHud();
     {const c=CASE(),fi=BODYI.faceShock;if(c&&c.shock&&(no===17||no===18)&&fi&&fi.complete&&fi.width){const x=W-80,y=20,w=70,h=68;
       R('rgba(0,0,0,.55)',x-2,y-2,w+4,h+16);R('#e8e0c8',x-1,y-1,w+2,h+2);R('#2a2a2a',x,y,w,h);g.imageSmoothingEnabled=true;g.drawImage(fi,x+1,y+1,w-2,h-2);g.imageSmoothingEnabled=false;
@@ -1741,6 +1755,19 @@ function toolShow(no){const T={9:['npa','鼻咽呼吸道 8mm＋潤滑'],7:['gb',
   R('rgba(0,0,0,.6)',x-2,y-2,bw+4,bh+4);R('#e8e0c8',x-1,y-1,bw+2,bh+2);R('#3b4a3a',x,y,bw,bh);
   g.save();g.imageSmoothingEnabled=true;g.drawImage(im,x+6,y+4,w,h);g.restore();
   g.textAlign='center';g.font='bold 8px "Noto Sans TC",sans-serif';g.fillStyle='#ffe082';g.fillText(T[1],x+bw/2,y+bh-6);}
+
+/* 不需要伸手的題目：#6 檢查止血帶、#6.1 評估意識、#6.6 斷肢（改成止血帶發光）、#6.8 原止血帶放鬆、#15 起伏一致只數呼吸；
+   #6.7 只有答對「暴露傷口」才出現拿剪刀的手 */
+function noHands(working){const q=QS[qi];if(!q)return false;const no=q.no,C=CASE();
+  if([6,6.1,6.6,6.8].includes(no))return true;
+  if(no===15&&C&&!C.seal)return true;
+  if(no===6.7){const o=picked!==null?OPTS()[picked]:null;return !(working&&o&&o.ok&&/暴露/.test(o.t));}
+  return false;}
+/* #6.6 斷肢：斷肢那條止血帶發光 */
+function tqGlow(){const ls=(CP.tqs||[]).filter(l=>l.type==='amp');const k=.5+.5*Math.sin(t*5);
+  for(const l of ls){const p=l.hi;if(!p)continue;g.save();g.globalCompositeOperation='lighter';
+    for(let r=26;r>=8;r-=6){g.fillStyle='rgba(255,220,80,'+(0.05+0.07*k)+')';g.beginPath();g.ellipse(p[0],p[1],r+6,r,0,0,Math.PI*2);g.fill();}
+    g.restore();g.save();g.strokeStyle='rgba(255,235,120,'+(0.55+0.4*k)+')';g.lineWidth=2;g.setLineDash([4,3]);g.lineDashOffset=-t*20;g.beginPath();g.ellipse(p[0],p[1],24,17,0,0,Math.PI*2);g.stroke();g.restore();}}
 
 /* ===== 野狼 開始畫面＋主手命名（start.js，接在 engine.js 之後、tracker.js 之前） ===== */
 let WOLF_STARTED=false;
