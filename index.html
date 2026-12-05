@@ -2249,7 +2249,7 @@ function wolfHole(c,seed){const w=c.width,h=c.height,x=c.getContext('2d'),r=wolf
   x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*.15,0,6.283);x.fill();x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=1.2;x.beginPath();x.arc(cx,cy,R*.16,0,6.283);x.stroke();
   return c;}
 
-const WOLF_CREDIT='製作：黃鈿翔';const WOLF_VSHOW='V0.77';
+const WOLF_CREDIT='製作：黃鈿翔';const WOLF_VSHOW='V0.78';
 let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){return '';}})();
 /* 分級：受訓前＝1 大出血＋1 軀幹；受訓中＝2 大出血＋2 軀幹；受訓後＝隨機完整傷患。三級都是完整流程 */
 function wolfLevelCase(lv){
@@ -2356,7 +2356,7 @@ function wolfLevelCase(lv){
   const n=QS.length,from=qi>0?`從第 ${qi+1} 題開始`:'開始任務';
   if(!document.getElementById('wteaserCss'))document.head.insertAdjacentHTML('beforeend','<style id="wteaserCss">.wteaser{margin-top:10px;padding:8px 10px;border:1px dashed #b39b2e;border-radius:6px;background:#fff8d6;color:#3a3000;font-size:.82rem;line-height:1.5;text-align:left}</style>');
   ov.innerHTML=`<div class="box"><span class="credit"></span>
-<h2>TCCC-CLS Practice</h2><p class="sub">End-to-end task</p>
+<h2>戰傷救護-CLS遊戲</h2><p class="sub">End-to-end task</p>
 <canvas class="whero" width="150" height="60" aria-hidden="true"></canvas>
 <label>主手名稱<input id="wName" maxlength="10" autocomplete="off" placeholder="例：伊隆馬斯克"><span class="hint">會顯示在角色頭上，請勿使用真實姓名。可留白。</span></label>
 <div class="wlv" role="group" aria-label="選擇難度"><button class="lvb camo" type="button" data-lv="受訓前"><b>受訓前</b><small>準備用｜1 處大出血＋1 處軀幹傷</small></button><button class="lvb tag" type="button" data-lv="受訓中"><span class="hole" aria-hidden="true"></span><span class="etch" aria-hidden="true">ROC ARMY · TCCC · CLS<br>T-0915 · O POS · NKDA</span><canvas class="blood" aria-hidden="true"></canvas><b>受訓中</b><small>備考用｜2 處大出血＋2 處軀幹傷</small></button><button class="lvb exam" type="button" data-exam="1"><b>考試用</b><small id="wExamTaunt">限時作答｜傷情最重｜敢按嗎？</small></button><button class="lvb cert" type="button" data-lv="合格人員"><span class="stamp" aria-hidden="true">PASS</span><b>合格人員</b><small>複習用｜持有證書，隨機傷患</small></button></div><button class="btn" id="wolfStart" type="button" style="display:none"></button>
