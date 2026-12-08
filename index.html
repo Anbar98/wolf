@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="zh-Hant">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>html,body,canvas,button,svg,.btn{touch-action:manipulation}</style>
+<script>/* v79 關掉點兩下放大（掃血連點會放大卡住） */document.addEventListener("dblclick",function(e){e.preventDefault();},{passive:false});document.addEventListener("gesturestart",function(e){e.preventDefault();});(function(){var t=0;document.addEventListener("touchend",function(e){var n=Date.now();if(n-t<350&&e.target&&e.target.tagName==="CANVAS")e.preventDefault();t=n;},{passive:false});})();</script>
 <title>戰傷救護-CLS遊戲</title>
 <meta name="description" content="製作：黃鈿翔">
 <meta property="og:title" content="戰傷救護-CLS遊戲">
@@ -2249,7 +2251,7 @@ function wolfHole(c,seed){const w=c.width,h=c.height,x=c.getContext('2d'),r=wolf
   x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*.15,0,6.283);x.fill();x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=1.2;x.beginPath();x.arc(cx,cy,R*.16,0,6.283);x.stroke();
   return c;}
 
-const WOLF_CREDIT='製作：黃鈿翔';const WOLF_VSHOW='V0.78';
+const WOLF_CREDIT='製作：黃鈿翔';const WOLF_VSHOW='V0.79';
 let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){return '';}})();
 /* 分級：受訓前＝1 大出血＋1 軀幹；受訓中＝2 大出血＋2 軀幹；受訓後＝隨機完整傷患。三級都是完整流程 */
 function wolfLevelCase(lv){
