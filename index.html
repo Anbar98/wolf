@@ -2251,7 +2251,7 @@ function wolfHole(c,seed){const w=c.width,h=c.height,x=c.getContext('2d'),r=wolf
   x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*.15,0,6.283);x.fill();x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=1.2;x.beginPath();x.arc(cx,cy,R*.16,0,6.283);x.stroke();
   return c;}
 
-const WOLF_CREDIT='製作：黃鈿翔';const WOLF_VSHOW='V0.79';
+const WOLF_CREDIT='製作：黃鈿翔';const WOLF_VSHOW='V0.80';
 let WOLF_NAME=(()=>{try{return localStorage.getItem('wolf_name')||'';}catch(e){return '';}})();
 /* 分級：受訓前＝1 大出血＋1 軀幹；受訓中＝2 大出血＋2 軀幹；受訓後＝隨機完整傷患。三級都是完整流程 */
 function wolfLevelCase(lv){
@@ -2362,7 +2362,7 @@ function wolfLevelCase(lv){
 <canvas class="whero" width="150" height="60" aria-hidden="true"></canvas>
 <label>主手名稱<input id="wName" maxlength="10" autocomplete="off" placeholder="例：伊隆馬斯克"><span class="hint">會顯示在角色頭上，請勿使用真實姓名。可留白。</span></label>
 <div class="wlv" role="group" aria-label="選擇難度"><button class="lvb camo" type="button" data-lv="受訓前"><b>受訓前</b><small>準備用｜1 處大出血＋1 處軀幹傷</small></button><button class="lvb tag" type="button" data-lv="受訓中"><span class="hole" aria-hidden="true"></span><span class="etch" aria-hidden="true">ROC ARMY · TCCC · CLS<br>T-0915 · O POS · NKDA</span><canvas class="blood" aria-hidden="true"></canvas><b>受訓中</b><small>備考用｜2 處大出血＋2 處軀幹傷</small></button><button class="lvb exam" type="button" data-exam="1"><b>考試用</b><small id="wExamTaunt">限時作答｜傷情最重｜敢按嗎？</small></button><button class="lvb cert" type="button" data-lv="合格人員"><span class="stamp" aria-hidden="true">PASS</span><b>合格人員</b><small>複習用｜持有證書，隨機傷患</small></button></div><button class="btn" id="wolfStart" type="button" style="display:none"></button>
-<p class="sub" style="font-size:.8rem">每一級都是完整流程，差在傷情多寡</p><div class="wteaser">🔜 <b>即將推出</b>：每日、每週排行榜，用「考試用」比誰用時最少！另有新器材與更多音效，敬請期待。</div></div>`;
+<p class="sub" style="font-size:.8rem">每一級都是完整流程，差在傷情多寡</p><div class="wteaser">🏆 <b>排行榜開放</b>：選「考試用」，比誰用時最少！考完馬上看到你今日、本週第幾名（要先取名才會上榜）。🔜 新器材與更多音效，敬請期待。</div></div>`;
   {const c=ov.querySelector('.credit');c.textContent=WOLF_CREDIT;const v=document.createElement('i');v.textContent=WOLF_VSHOW;c.appendChild(v);}ov.querySelector('#wolfStart').textContent=from;
   document.body.appendChild(ov);
 
@@ -2588,7 +2588,7 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
   const isTest=/[?&]test/.test(location.search);if(isTest)ls.set('wolf_test','1');
   const pk=isTest||ls.get('wolf_test')?'wolf_pid_test':'wolf_pid',pre=pk==='wolf_pid'?'P':'TEST-';
   let pid=ls.get(pk);const isNew=!pid;if(!pid){pid=pre+rid();ls.set(pk,pid);}
-  const sid='S'+rid(),t0=Date.now();
+  const sid='S'+rid(),t0=Date.now();window.WOLF_PID=pid;
   const ua=navigator.userAgent;
   const dev=/iPad|Tablet/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'平板':/Mobi|Android|iPhone/i.test(ua)?'手機':'電腦';
   const os=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'iOS':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':'其他';
@@ -2670,19 +2670,27 @@ const WOLF_VER='野狼試玩 '+(document.querySelector('.draft')?.textContent||'
 
 /* ===== 考試成績上傳＋每日／每週排行榜 =====
    成績一律上傳記錄；要不要「顯示」排行榜由下面這個開關決定。公布時只要把 false 改成 true（並重新部署 Apps Script）。 */
-const WOLF_LB_SHOW=false;
+const WOLF_LB_SHOW=true;  /* v80 正式開放 */
 (function(){
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const fmt=s=>{const m=Math.floor(s/60),r=s-m*60;return (m?m+' 分 ':'')+r.toFixed(1)+' 秒';};
   function box(){const t=document.querySelector('.ttsum');if(!t)return null;let b=t.querySelector('.ttlb');if(!b){b=document.createElement('div');b.className='ttlb';const row=t.querySelector('.row');t.insertBefore(b,row);}return b;}
-  function list(j,title){const me=typeof WOLF_NAME==='string'?WOLF_NAME:'';
-    if(!j||!j.top||!j.top.length)return '<div class="lbh">'+title+'</div><div class="lbe">還沒有人上榜，快搶第一！</div>';
-    return '<div class="lbh">'+title+'</div><ol>'+j.top.map((x,i)=>'<li class="'+(me&&x.name.replace(/^TEST-/,'').replace(/\(\d+\)$/,'')===me?'me':'')+'"><span>'+(i<3?['🥇','🥈','🥉'][i]:(i+1)+'.')+' '+esc(x.name)+'</span><b>'+fmt(x.score)+'</b></li>').join('')+'</ol>';}
+  const myName=()=>typeof WOLF_NAME==='string'?WOLF_NAME.trim():'';
+  function mine(j,label){const m=j&&j.me;
+    if(!myName())return '<div class="lbme">✏️ 先在開始畫面取名字，成績才會上榜</div>';
+    if(!m)return '<div class="lbme">'+label+'：還沒有你的成績</div>';
+    return '<div class="lbme">'+label+'：你是 <b>第 '+m.rank+' 名</b>（共 '+(j.n||m.rank)+' 人）・'+fmt(m.score)+'</div>';}
+  function list(j,title,label){const m=j&&j.me;
+    if(!j||!j.top||!j.top.length)return '<div class="lbh">'+title+'</div><div class="lbe">還沒有人上榜，快搶第一！</div>'+mine(j,label);
+    let h='<div class="lbh">'+title+'</div>'+mine(j,label)+'<ol>'+j.top.map((x,i)=>'<li class="'+(m&&x.name===m.name?'me':'')+'"><span>'+(i<3?['🥇','🥈','🥉'][i]:(i+1)+'.')+' '+esc(x.name)+'</span><b>'+fmt(x.score)+'</b></li>').join('');
+    if(m&&m.rank>j.top.length)h+='<li class="gap">⋯</li><li class="me"><span>'+m.rank+'. '+esc(m.name)+'</span><b>'+fmt(m.score)+'</b></li>';
+    return h+'</ol>';}
   window.wolfLB=function(){if(!WOLF_LB_SHOW)return;const b=box();if(!b)return;
     if(!WOLF_API){b.innerHTML='<div class="lbh">🏆 排行榜</div><div class="lbe">排行榜只在正式網址顯示（預覽版不連線）。</div>';return;}
     b.innerHTML='<div class="lbh">🏆 排行榜</div><div class="lbe">讀取中…</div>';
     const test=localStorage.getItem('wolf_test')?'&test=1':'';
-    Promise.all(['day','week'].map(m=>fetch(WOLF_API+'?lb='+m+test).then(r=>r.json()))).then(([d,w])=>{const b2=box();if(b2)b2.innerHTML=list(d,'🏆 今日排行榜')+list(w,'🏆 本週排行榜');}).catch(()=>{const b2=box();if(b2)b2.querySelector('.lbe').textContent='排行榜暫時讀不到，稍後再試。';});};
+    const me='&me='+encodeURIComponent(window.WOLF_PID||'')+'&nm='+encodeURIComponent(myName());
+    Promise.all(['day','week'].map(m=>fetch(WOLF_API+'?lb='+m+test+me).then(r=>r.json()))).then(([d,w])=>{const b2=box();if(b2)b2.innerHTML=list(d,'🏆 今日排行榜','今日')+list(w,'🏆 本週排行榜','本週');}).catch(()=>{const b2=box();if(b2)b2.querySelector('.lbe').textContent='排行榜暫時讀不到，稍後再試。';});};
   document.addEventListener('wolf:ttDone',e=>{const d=e.detail||{};
     if(!d.failed&&window.wolfTrack)wolfTrack('考試成績',{score:d.score,used:d.used,wrong:d.wrong,total:d.total});
     if(WOLF_LB_SHOW)setTimeout(()=>{window.wolfLB();if(WOLF_API&&!d.failed)setTimeout(window.wolfLB,4000);},300);});
@@ -2690,6 +2698,8 @@ const WOLF_LB_SHOW=false;
 .ttlb .lbh{font-weight:900}.ttlb .lbe{font-size:.9rem;color:var(--muted)}
 .ttlb ol{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
 .ttlb li{display:flex;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:6px;background:var(--surface)}
-.ttlb li.me{outline:2px solid #d9361e;font-weight:900}`;document.head.appendChild(st);
+.ttlb li.me{outline:2px solid #d9361e;font-weight:900}
+.ttlb li.gap{background:none;justify-content:center;padding:0;color:var(--muted)}
+.ttlb .lbme{font-size:.95rem;padding:4px 8px;border-radius:6px;background:#fff3cd;color:#5a3d00}.ttlb .lbme b{color:#d9361e}`;document.head.appendChild(st);
 })();
 </script>
